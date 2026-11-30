@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [versionize](https://github.com/versionize/versionize) for commit guidelines.
 
+<a name="11.12.8"></a>
+## [11.12.8](https://www.github.com/slucky31/mycomicsmanager/releases/tag/v11.12.8) (2026-11-30)
+
+### 🐛 Bug Fixes
+
+* **deps:** remove Ardalis.GuardClauses ([#1393](https://www.github.com/slucky31/mycomicsmanager/issues/1393)) ([ed192f2](https://www.github.com/slucky31/mycomicsmanager/commit/ed192f242f492faf0c963d24adf3dd56ba87c541))
+
 <a name="11.12.7"></a>
 ## [11.12.7](https://www.github.com/slucky31/mycomicsmanager/releases/tag/v11.12.7) (2026-11-30)
 
