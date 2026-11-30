@@ -1,5 +1,4 @@
 using Application.Libraries;
-using Ardalis.GuardClauses;
 using Base.Integration.Tests;
 using Domain.Books;
 using Domain.Libraries;
@@ -130,7 +129,7 @@ public class LibraryReadServiceTests(IntegrationTestWebAppFactory factory) : Lib
         //Assert
         pagedList.Should().NotBeNull();
         pagedList.Items.Should().HaveCount(7);
-        Guard.Against.Null(pagedList.Items);
+        pagedList.Items.Should().NotBeNull();
         pagedList.Items.Select(l => l.Id).Should().ContainInOrder(_libs.OrderBy(l => l.Id).Select(l => l.Id).ToArray());
     }
 
@@ -146,7 +145,7 @@ public class LibraryReadServiceTests(IntegrationTestWebAppFactory factory) : Lib
         //Assert
         pagedList.Should().NotBeNull();
         pagedList.Items.Should().HaveCount(7);
-        Guard.Against.Null(pagedList.Items);
+        pagedList.Items.Should().NotBeNull();
         pagedList.Items.Select(l => l.Id).Should().ContainInOrder(_libs.OrderBy(l => l.Id).Select(l => l.Id).ToArray());
     }
 
@@ -162,7 +161,7 @@ public class LibraryReadServiceTests(IntegrationTestWebAppFactory factory) : Lib
         //Assert
         pagedList.Should().NotBeNull();
         pagedList.Items.Should().HaveCount(7);
-        Guard.Against.Null(pagedList.Items);
+        pagedList.Items.Should().NotBeNull();
         pagedList.Items.Select(l => l.Name).Should().ContainInOrder(_libs.OrderBy(l => l.Name).Select(l => l.Name).ToArray());
     }
 
@@ -178,7 +177,7 @@ public class LibraryReadServiceTests(IntegrationTestWebAppFactory factory) : Lib
         //Assert
         pagedList.Should().NotBeNull();
         pagedList.Items.Should().HaveCount(7);
-        Guard.Against.Null(pagedList.Items);
+        pagedList.Items.Should().NotBeNull();
         pagedList.Items.Select(l => l.Name).Should().ContainInOrder(_libs.OrderByDescending(l => l.Name).Select(l => l.Name).ToArray());
     }
 
@@ -333,7 +332,7 @@ public class LibraryReadServiceTests(IntegrationTestWebAppFactory factory) : Lib
         all.Should().HaveCount(7);
         all.Single(s => s.Id == _lib3.Id).IsHidden.Should().BeTrue();
         all.Single(s => s.Id == _lib2.Id).IsHidden.Should().BeFalse();
-        Guard.Against.Null(paged.Items);
+        paged.Items.Should().NotBeNull();
         paged.Items.Select(l => l.Id).Should().HaveCount(6).And.NotContain(_lib3.Id);
         hiddenIds.Should().Equal(_lib3.Id);
     }

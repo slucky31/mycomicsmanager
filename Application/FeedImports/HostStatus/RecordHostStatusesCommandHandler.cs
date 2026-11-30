@@ -1,6 +1,5 @@
 using Application.Abstractions.Messaging;
 using Application.Interfaces;
-using Ardalis.GuardClauses;
 using Domain.FeedImports;
 using Domain.Primitives;
 
@@ -14,7 +13,7 @@ public sealed class RecordHostStatusesCommandHandler(
 {
     public async Task<Result<RecordHostStatusesResult>> Handle(RecordHostStatusesCommand command, CancellationToken cancellationToken)
     {
-        Guard.Against.Null(command);
+        ArgumentNullException.ThrowIfNull(command);
 
         var hosts = await debridLinkClient.GetHostsAsync(cancellationToken);
         if (hosts.IsFailure)

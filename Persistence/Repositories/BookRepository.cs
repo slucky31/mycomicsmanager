@@ -1,6 +1,5 @@
 using Application.Helpers;
 using Application.Interfaces;
-using Ardalis.GuardClauses;
 using Domain.Books;
 using Microsoft.EntityFrameworkCore;
 
@@ -10,9 +9,10 @@ public class BookRepository(ApplicationDbContext dbContext) : IBookRepository
 {
     public async Task<Book?> GetByIdAsync(Guid id)
     {
-        // Guid is a value type and cannot be null.
-        // If you want to guard against the default value (Guid.Empty), use Guard.Against.Default(id) instead.
-        Guard.Against.Default(id);
+        if (id == Guid.Empty)
+        {
+            throw new ArgumentException("The book id must not be empty.", nameof(id));
+        }
 
         return await dbContext.Set<Book>()
             .Include(b => b.ReadingDates)

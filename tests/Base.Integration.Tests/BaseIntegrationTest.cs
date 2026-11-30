@@ -1,7 +1,6 @@
 using Application.Interfaces;
 using Application.Libraries;
 using Application.Users;
-using Ardalis.GuardClauses;
 using Domain.Libraries;
 using Domain.Users;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -28,7 +27,7 @@ public abstract class BaseIntegrationTest : IDisposable
 
     protected BaseIntegrationTest(IntegrationTestWebAppFactory factory)
     {
-        Guard.Against.Null(factory);
+        ArgumentNullException.ThrowIfNull(factory);
 
         _scope = factory.Services.CreateScope();
 

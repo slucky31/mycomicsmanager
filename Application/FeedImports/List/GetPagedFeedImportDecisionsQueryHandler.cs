@@ -1,6 +1,5 @@
 using Application.Abstractions.Messaging;
 using Application.Interfaces;
-using Ardalis.GuardClauses;
 using Domain.FeedImports;
 using Domain.Primitives;
 
@@ -13,7 +12,7 @@ public sealed class GetPagedFeedImportDecisionsQueryHandler(IFeedImportDecisionR
 
     public async Task<Result<FeedImportDecisionPage>> Handle(GetPagedFeedImportDecisionsQuery query, CancellationToken cancellationToken)
     {
-        Guard.Against.Null(query);
+        ArgumentNullException.ThrowIfNull(query);
 
         if (query.UserId == Guid.Empty ||
             query.Page < 1 ||

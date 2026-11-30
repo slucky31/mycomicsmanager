@@ -1,5 +1,4 @@
 using Application.Abstractions.Messaging;
-using Ardalis.GuardClauses;
 using Domain.ImportJobs;
 using Domain.Primitives;
 
@@ -11,7 +10,7 @@ public sealed class GetFailedImportFileQueryHandler(
 {
     public async Task<Result<FailedImportFile>> Handle(GetFailedImportFileQuery request, CancellationToken cancellationToken)
     {
-        Guard.Against.Null(request);
+        ArgumentNullException.ThrowIfNull(request);
 
         var loaded = await failedJobLoader.LoadAsync(request.ImportJobId, request.UserId, cancellationToken);
         if (loaded.IsFailure)

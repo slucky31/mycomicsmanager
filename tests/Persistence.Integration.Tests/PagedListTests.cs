@@ -1,5 +1,4 @@
 using System.Globalization;
-using Ardalis.GuardClauses;
 using Base.Integration.Tests;
 using Domain.Libraries;
 using MockQueryable;
@@ -84,7 +83,7 @@ public class PagedListTests(IntegrationTestWebAppFactory factory) : LibraryInteg
         // Assert
         pagedList.HasNextPage.Should().BeTrue();
         pagedList.HasPreviousPage.Should().BeTrue();
-        Guard.Against.Null(pagedList.Items);
+        pagedList.Items.Should().NotBeNull();
         pagedList.Items.Count.Should().Be(2);
 
     }
@@ -102,7 +101,7 @@ public class PagedListTests(IntegrationTestWebAppFactory factory) : LibraryInteg
         // Assert
         pagedList.HasNextPage.Should().BeFalse();
         pagedList.HasPreviousPage.Should().BeTrue();
-        Guard.Against.Null(pagedList.Items);
+        pagedList.Items.Should().NotBeNull();
         pagedList.Items.Count.Should().Be(2);
     }
 
@@ -119,7 +118,7 @@ public class PagedListTests(IntegrationTestWebAppFactory factory) : LibraryInteg
         // Assert
         pagedList.HasNextPage.Should().BeFalse();
         pagedList.HasPreviousPage.Should().BeTrue();
-        Guard.Against.Null(pagedList.Items);
+        pagedList.Items.Should().NotBeNull();
         pagedList.Items.Count.Should().Be(0);
     }
 }

@@ -1,4 +1,3 @@
-using Ardalis.GuardClauses;
 using Base.Integration.Tests;
 using Domain.Primitives;
 using Domain.Users;
@@ -117,7 +116,7 @@ public class UserReadServiceTests(IntegrationTestWebAppFactory factory) : UserIn
         //Assert
         pagedList.Should().NotBeNull();
         pagedList.Items.Should().HaveCount(5);
-        Guard.Against.Null(pagedList.Items);
+        pagedList.Items.Should().NotBeNull();
         pagedList.Items.Select(l => l.Id).Should().ContainInOrder(_users.OrderBy(l => l.Id).Select(l => l.Id).ToArray());
 
     }
@@ -134,7 +133,7 @@ public class UserReadServiceTests(IntegrationTestWebAppFactory factory) : UserIn
         //Assert
         pagedList.Should().NotBeNull();
         pagedList.Items.Should().HaveCount(5);
-        Guard.Against.Null(pagedList.Items);
+        pagedList.Items.Should().NotBeNull();
         pagedList.Items.Select(l => l.Id).Should().ContainInOrder(_users.OrderBy(l => l.Id).Select(l => l.Id).ToArray());
 
     }
@@ -151,7 +150,7 @@ public class UserReadServiceTests(IntegrationTestWebAppFactory factory) : UserIn
         //Assert
         pagedList.Should().NotBeNull();
         pagedList.Items.Should().HaveCount(5);
-        Guard.Against.Null(pagedList.Items);
+        pagedList.Items.Should().NotBeNull();
         pagedList.Items.Select(l => l.Email).Should().ContainInOrder(_users.OrderBy(l => l.Email).Select(l => l.Email).ToArray());
 
     }
@@ -168,7 +167,7 @@ public class UserReadServiceTests(IntegrationTestWebAppFactory factory) : UserIn
         //Assert
         pagedList.Should().NotBeNull();
         pagedList.Items.Should().HaveCount(5);
-        Guard.Against.Null(pagedList.Items);
+        pagedList.Items.Should().NotBeNull();
         pagedList.Items.Select(l => l.Email).Should().ContainInOrder(_users.OrderByDescending(l => l.Email).Select(l => l.Email).ToArray());
 
     }
@@ -185,7 +184,7 @@ public class UserReadServiceTests(IntegrationTestWebAppFactory factory) : UserIn
         //Assert
         pagedList.Should().NotBeNull();
         pagedList.Items.Should().HaveCount(5);
-        Guard.Against.Null(pagedList.Items);
+        pagedList.Items.Should().NotBeNull();
         pagedList.Items.Select(l => l.AuthId).Should().ContainInOrder(_users.OrderBy(l => l.AuthId).Select(l => l.AuthId).ToArray());
 
     }
@@ -202,7 +201,7 @@ public class UserReadServiceTests(IntegrationTestWebAppFactory factory) : UserIn
         //Assert
         pagedList.Should().NotBeNull();
         pagedList.Items.Should().HaveCount(5);
-        Guard.Against.Null(pagedList.Items);
+        pagedList.Items.Should().NotBeNull();
         pagedList.Items.Select(l => l.AuthId).Should().ContainInOrder(_users.OrderByDescending(l => l.AuthId).Select(l => l.AuthId).ToArray());
 
     }
@@ -219,7 +218,7 @@ public class UserReadServiceTests(IntegrationTestWebAppFactory factory) : UserIn
         var result = await UserReadService.GetUserByAuthIdAndEmail(user.Email, user.AuthId, TestContext.Current.CancellationToken);
 
         // Assert        
-        Guard.Against.Null(result.Value);
+        result.Value.Should().NotBeNull();
         result.IsSuccess.Should().BeTrue();
         result.Value.Email.Should().Be(user.Email);
         result.Value.AuthId.Should().Be(user.AuthId);
@@ -296,7 +295,7 @@ public class UserReadServiceTests(IntegrationTestWebAppFactory factory) : UserIn
 
         // Assert
         result.IsSuccess.Should().BeTrue();
-        Guard.Against.Null(result.Value);
+        result.Value.Should().NotBeNull();
         result.Value.Email.Should().Be(user.Email);
         result.Value.AuthId.Should().Be(user.AuthId);
     }

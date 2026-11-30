@@ -2,7 +2,6 @@ using System.Reflection;
 using Application.Books;
 using Application.Books.Update;
 using Application.Interfaces;
-using Ardalis.GuardClauses;
 using Domain.Books;
 using Domain.Libraries;
 using Domain.Primitives;
@@ -72,7 +71,7 @@ public class UpdateBookCommandHandlerTests
         var result = await _handler.Handle(s_validCommand, TestContext.Current.CancellationToken);
 
         // Assert
-        Guard.Against.Null(result.Value);
+        result.Value.Should().NotBeNull();
         result.IsSuccess.Should().BeTrue();
         result.Value.Serie.Should().Be(s_validCommand.Serie);
         result.Value.Title.Should().Be(s_validCommand.Title);
@@ -268,7 +267,7 @@ public class UpdateBookCommandHandlerTests
         var result = await _handler.Handle(commandWithSameISBN, TestContext.Current.CancellationToken);
 
         // Assert
-        Guard.Against.Null(result.Value);
+        result.Value.Should().NotBeNull();
         result.IsSuccess.Should().BeTrue();
         _bookRepositoryMock.Received(1).Update(Arg.Any<Book>());
         await _unitOfWorkMock.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
@@ -287,7 +286,7 @@ public class UpdateBookCommandHandlerTests
         var result = await _handler.Handle(s_validCommand, TestContext.Current.CancellationToken);
 
         // Assert
-        Guard.Against.Null(result.Value);
+        result.Value.Should().NotBeNull();
         result.IsSuccess.Should().BeTrue();
         result.Value.Serie.Should().Be("Updated Serie");
         result.Value.Title.Should().Be("Updated Title");
@@ -345,7 +344,7 @@ public class UpdateBookCommandHandlerTests
 
         // Assert
         result.IsSuccess.Should().BeTrue();
-        Guard.Against.Null(result.Value);
+        result.Value.Should().NotBeNull();
         result.Value.ISBN.Should().Be("0306406152");
         _bookRepositoryMock.Received(1).Update(Arg.Any<Book>());
         await _unitOfWorkMock.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
@@ -366,7 +365,7 @@ public class UpdateBookCommandHandlerTests
 
         // Assert
         result.IsSuccess.Should().BeTrue();
-        Guard.Against.Null(result.Value);
+        result.Value.Should().NotBeNull();
         result.Value.ISBN.Should().Be("9780306406157");
         _bookRepositoryMock.Received(1).Update(Arg.Any<Book>());
         await _unitOfWorkMock.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
@@ -386,7 +385,7 @@ public class UpdateBookCommandHandlerTests
         var result = await _handler.Handle(updateVolumeCommand, TestContext.Current.CancellationToken);
 
         // Assert
-        Guard.Against.Null(result.Value);
+        result.Value.Should().NotBeNull();
         result.IsSuccess.Should().BeTrue();
         result.Value.VolumeNumber.Should().Be(5);
     }
@@ -405,7 +404,7 @@ public class UpdateBookCommandHandlerTests
         var result = await _handler.Handle(updateImageCommand, TestContext.Current.CancellationToken);
 
         // Assert
-        Guard.Against.Null(result.Value);
+        result.Value.Should().NotBeNull();
         result.IsSuccess.Should().BeTrue();
         result.Value.ImageLink.Should().Be("https://new-image.com/cover.jpg");
     }
@@ -443,7 +442,7 @@ public class UpdateBookCommandHandlerTests
         var result = await _handler.Handle(emptyImageCommand, TestContext.Current.CancellationToken);
 
         // Assert
-        Guard.Against.Null(result.Value);
+        result.Value.Should().NotBeNull();
         result.IsSuccess.Should().BeTrue();
         result.Value.ImageLink.Should().Be(string.Empty);
     }

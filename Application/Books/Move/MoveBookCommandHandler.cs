@@ -1,7 +1,6 @@
 using Application.Abstractions.Messaging;
 using Application.Interfaces;
 using Application.Libraries;
-using Ardalis.GuardClauses;
 using Domain.Books;
 using Domain.Libraries;
 using Domain.Primitives;
@@ -20,7 +19,7 @@ public sealed class MoveBookCommandHandler(
 {
     public async Task<Result<Book>> Handle(MoveBookCommand request, CancellationToken cancellationToken)
     {
-        Guard.Against.Null(request);
+        ArgumentNullException.ThrowIfNull(request);
         if (request.BookId == Guid.Empty || request.TargetLibraryId == Guid.Empty || request.UserId == Guid.Empty)
         {
             return BooksError.BadRequest;

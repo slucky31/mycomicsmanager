@@ -1,7 +1,6 @@
 using Application.Abstractions.Messaging;
 using Application.FeedImports.Analysis;
 using Application.Interfaces;
-using Ardalis.GuardClauses;
 using Domain.FeedImports;
 using Domain.Primitives;
 using Microsoft.Extensions.Logging;
@@ -20,7 +19,7 @@ public sealed class RetryWaitingFeedImportDecisionsCommandHandler(
     public async Task<Result<IReadOnlyList<RetriedFeedImportDecision>>> Handle(
         RetryWaitingFeedImportDecisionsCommand command, CancellationToken cancellationToken)
     {
-        Guard.Against.Null(command);
+        ArgumentNullException.ThrowIfNull(command);
         if (command.UserId == Guid.Empty || !Enum.IsDefined(command.DecidedBy))
         {
             return FeedImportError.BadRequest;

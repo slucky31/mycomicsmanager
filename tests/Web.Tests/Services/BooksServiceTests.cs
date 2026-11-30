@@ -10,7 +10,6 @@ using Application.Books.List;
 using Application.Books.Search;
 using Application.Books.Update;
 using Application.Interfaces;
-using Ardalis.GuardClauses;
 using AwesomeAssertions;
 using Domain.Books;
 using Domain.Libraries;
@@ -168,7 +167,7 @@ public sealed class BooksServiceTests
         var result = await _service.GetById(bookId.ToString());
 
         // Assert
-        Guard.Against.Null(result.Value);
+        result.Value.Should().NotBeNull();
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().Be(expectedBook);
         result.Value.Serie.Should().Be("Serie");
@@ -285,7 +284,7 @@ public sealed class BooksServiceTests
         var result = await _service.Create(request, TestContext.Current.CancellationToken);
 
         // Assert
-        Guard.Against.Null(result.Value);
+        result.Value.Should().NotBeNull();
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().Be(expectedBook);
         result.Value.Serie.Should().Be(series);
@@ -411,7 +410,7 @@ public sealed class BooksServiceTests
         var result = await _service.Create(request, TestContext.Current.CancellationToken);
 
         // Assert
-        Guard.Against.Null(result.Value);
+        result.Value.Should().NotBeNull();
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().Be(expectedBook);
         result.Value.Serie.Should().Be(series);
@@ -635,7 +634,7 @@ public sealed class BooksServiceTests
         var result = await _service.Update(request, TestContext.Current.CancellationToken);
 
         // Assert
-        Guard.Against.Null(result.Value);
+        result.Value.Should().NotBeNull();
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().Be(expectedBook);
         result.Value.Serie.Should().Be(series);
@@ -800,7 +799,7 @@ public sealed class BooksServiceTests
         var result = await _service.Update(request, TestContext.Current.CancellationToken);
 
         // Assert
-        Guard.Against.Null(result.Value);
+        result.Value.Should().NotBeNull();
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().Be(expectedBook);
         result.Value.Serie.Should().Be(series);
@@ -850,7 +849,7 @@ public sealed class BooksServiceTests
         var result = await _service.GetAll();
 
         // Assert
-        Guard.Against.Null(result.Value);
+        result.Value.Should().NotBeNull();
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().HaveCount(3);
         result.Value.Should().BeEquivalentTo(expectedBooks);
@@ -868,7 +867,7 @@ public sealed class BooksServiceTests
         var result = await _service.GetAll();
 
         // Assert
-        Guard.Against.Null(result.Value);
+        result.Value.Should().NotBeNull();
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().BeEmpty();
     }

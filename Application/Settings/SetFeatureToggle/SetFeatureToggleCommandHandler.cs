@@ -1,6 +1,5 @@
 using Application.Abstractions.Messaging;
 using Application.Interfaces;
-using Ardalis.GuardClauses;
 using Domain.Primitives;
 using Domain.Settings;
 
@@ -17,7 +16,7 @@ public sealed class SetFeatureToggleCommandHandler(
 {
     public async Task<Result> Handle(SetFeatureToggleCommand command, CancellationToken cancellationToken)
     {
-        Guard.Against.Null(command);
+        ArgumentNullException.ThrowIfNull(command);
         if (!Enum.IsDefined(command.Toggle))
         {
             return FeatureToggleError.Unknown;

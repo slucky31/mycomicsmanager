@@ -1,7 +1,6 @@
 using Application.Interfaces;
 using Application.Libraries;
 using Application.Libraries.List;
-using Ardalis.GuardClauses;
 using Domain.Extensions;
 using Domain.Libraries;
 using Domain.Users;
@@ -46,9 +45,9 @@ public class ListLibraryCommandeTests
         await pagedList.ExecuteQueryAsync(s_request.page, s_request.pageSize, TestContext.Current.CancellationToken);
 
         // Assert
-        Guard.Against.Null(pagedList);
+        pagedList.Should().NotBeNull();
         pagedList.TotalCount.Should().Be(1);
-        Guard.Against.Null(pagedList.Items);
+        pagedList.Items.Should().NotBeNull();
         pagedList.Items.First().Name.Should().Be("library");
         pagedList.Items.First().RelativePath.Should().Be("library".RemoveDiacritics().ToUpperInvariant());
     }

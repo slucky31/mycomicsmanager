@@ -1,6 +1,5 @@
 using Application.Abstractions.Messaging;
 using Application.Interfaces;
-using Ardalis.GuardClauses;
 using Domain.Books;
 using Domain.Libraries;
 using Domain.Primitives;
@@ -14,7 +13,7 @@ public sealed class DeleteReadingDateCommandHandler(
 {
     public async Task<Result> Handle(DeleteReadingDateCommand request, CancellationToken cancellationToken)
     {
-        Guard.Against.Null(request);
+        ArgumentNullException.ThrowIfNull(request);
 
         var book = await bookRepository.GetByIdAsync(request.BookId);
         if (book is null)

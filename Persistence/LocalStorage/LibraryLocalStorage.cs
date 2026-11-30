@@ -1,6 +1,5 @@
 using System.Text;
 using Application.Libraries;
-using Ardalis.GuardClauses;
 using Domain.Books;
 using Domain.Errors;
 using Domain.Extensions;
@@ -41,8 +40,7 @@ public class LibraryLocalStorage : ILibraryLocalStorage
 
     public Result Create(string folderName)
     {
-        Guard.Against.Null(rootPath);
-        Guard.Against.Null(folderName);
+        ArgumentNullException.ThrowIfNull(folderName);
 
         if (string.IsNullOrEmpty(rootPath) || string.IsNullOrEmpty(folderName))
         {
@@ -64,9 +62,8 @@ public class LibraryLocalStorage : ILibraryLocalStorage
 
     public Result Move(string originFolderName, string destinationFolderName)
     {
-        Guard.Against.Null(rootPath);
-        Guard.Against.Null(originFolderName);
-        Guard.Against.Null(destinationFolderName);
+        ArgumentNullException.ThrowIfNull(originFolderName);
+        ArgumentNullException.ThrowIfNull(destinationFolderName);
 
         if (string.IsNullOrEmpty(rootPath) || string.IsNullOrEmpty(originFolderName) || string.IsNullOrEmpty(destinationFolderName))
         {
@@ -189,8 +186,7 @@ public class LibraryLocalStorage : ILibraryLocalStorage
 
     public Result Delete(string folderName)
     {
-        Guard.Against.Null(rootPath);
-        Guard.Against.Null(folderName);
+        ArgumentNullException.ThrowIfNull(folderName);
 
         if (string.IsNullOrEmpty(rootPath) || string.IsNullOrEmpty(folderName))
         {

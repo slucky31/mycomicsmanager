@@ -2,7 +2,6 @@ using Application.ImportJobs;
 using Application.Interfaces;
 using Application.Libraries;
 using Application.Libraries.Update;
-using Ardalis.GuardClauses;
 using Domain.Books;
 using Domain.Libraries;
 using Domain.Primitives;
@@ -180,7 +179,7 @@ public class UpdateLibraryCommandTests
 
         // Assert
         result.IsSuccess.Should().BeTrue();
-        Guard.Against.Null(result.Value);
+        result.Value.Should().NotBeNull();
         result.Value.Name.Should().Be(s_command.Name);
         _librayRepositoryMock.Received(1).Update(Arg.Any<Library>());
         await _unitOfWorkMock.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
@@ -199,7 +198,7 @@ public class UpdateLibraryCommandTests
 
         // Assert
         result.IsSuccess.Should().BeTrue();
-        Guard.Against.Null(result.Value);
+        result.Value.Should().NotBeNull();
         result.Value.Color.Should().Be("#FF0000");
         result.Value.Icon.Should().Be("Star");
         _librayRepositoryMock.Received(1).Update(Arg.Any<Library>());

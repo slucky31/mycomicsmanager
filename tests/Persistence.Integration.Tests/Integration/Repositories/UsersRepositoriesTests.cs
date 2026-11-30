@@ -1,5 +1,4 @@
 
-using Ardalis.GuardClauses;
 using Base.Integration.Tests;
 using Domain.Users;
 
@@ -21,7 +20,7 @@ public sealed class UsersRepositoriesTests(IntegrationTestWebAppFactory factory)
         // Assert
         UserRepository.Count().Should().Be(1);
         var savedLib = await UserRepository.GetByIdAsync(usr.Id);
-        Guard.Against.Null(savedLib);
+        savedLib.Should().NotBeNull();
         savedLib.Email.Should().Be("test@test.com");
         savedLib.AuthId.Should().Be("1");
     }
@@ -60,7 +59,7 @@ public sealed class UsersRepositoriesTests(IntegrationTestWebAppFactory factory)
         // Assert
         UserRepository.Count().Should().Be(1);
         var savedusr = await UserRepository.GetByIdAsync(usr.Id);
-        Guard.Against.Null(savedusr);
+        savedusr.Should().NotBeNull();
         savedusr.Email.Should().Be("test-update@test.com");
         savedusr.AuthId.Should().Be("11");
     }

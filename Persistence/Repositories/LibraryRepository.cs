@@ -1,5 +1,4 @@
 using Application.Interfaces;
-using Ardalis.GuardClauses;
 using Domain.Libraries;
 using Microsoft.EntityFrameworkCore;
 
@@ -9,7 +8,6 @@ public class LibraryRepository(ApplicationDbContext dbContext) : IRepository<Lib
 {
     public async Task<Library?> GetByIdAsync(Guid id)
     {
-        Guard.Against.Null(id);
         return await dbContext.Set<Library>().SingleOrDefaultAsync(p => p.Id == id);
     }
 

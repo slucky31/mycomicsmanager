@@ -1,5 +1,4 @@
 
-using Ardalis.GuardClauses;
 using Domain.Interfaces;
 
 namespace Domain.Primitives;
@@ -12,7 +11,7 @@ public abstract class Entity<TEntityId> : IAuditable
 
     public void CloneAuditable(IAuditable auditable)
     {
-        Guard.Against.Null(auditable);
+        ArgumentNullException.ThrowIfNull(auditable);
         CreatedOnUtc = auditable.CreatedOnUtc;
         ModifiedOnUtc = auditable.ModifiedOnUtc;
     }

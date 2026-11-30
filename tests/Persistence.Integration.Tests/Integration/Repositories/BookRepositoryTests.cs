@@ -1,4 +1,3 @@
-using Ardalis.GuardClauses;
 using Base.Integration.Tests;
 using Domain.Books;
 using Domain.Libraries;
@@ -27,7 +26,7 @@ public sealed class BookRepositoryTests(IntegrationTestWebAppFactory factory) : 
 
         // Assert
         result.Should().NotBeNull();
-        Guard.Against.Null(result);
+        result.Should().NotBeNull();
         result.Id.Should().Be(book.Id);
         result.Serie.Should().Be("Spider-Man");
         result.Title.Should().Be("Amazing Spider-Man");
@@ -75,7 +74,7 @@ public sealed class BookRepositoryTests(IntegrationTestWebAppFactory factory) : 
 
         // Assert
         result.Should().NotBeNull();
-        Guard.Against.Null(result);
+        result.Should().NotBeNull();
         result.ReadingDates.Should().HaveCount(2);
     }
 
@@ -92,7 +91,7 @@ public sealed class BookRepositoryTests(IntegrationTestWebAppFactory factory) : 
         // Assert
         BookRepository.Count().Should().Be(1);
         var savedBook = await BookRepository.GetByIdAsync(book.Id);
-        Guard.Against.Null(savedBook);
+        savedBook.Should().NotBeNull();
         savedBook.Serie.Should().Be("Batman");
         savedBook.Title.Should().Be("The Dark Knight Returns");
         savedBook.ISBN.Should().Be("9780785145678");
@@ -131,7 +130,7 @@ public sealed class BookRepositoryTests(IntegrationTestWebAppFactory factory) : 
         // Assert
         BookRepository.Count().Should().Be(1);
         var savedBook = await BookRepository.GetByIdAsync(book.Id);
-        Guard.Against.Null(savedBook);
+        savedBook.Should().NotBeNull();
         savedBook.Title.Should().Be("New Avengers");
         savedBook.VolumeNumber.Should().Be(2);
         savedBook.ImageLink.Should().Be("http://example.com/image.jpg");
@@ -234,8 +233,8 @@ public sealed class BookRepositoryTests(IntegrationTestWebAppFactory factory) : 
         list.Should().HaveCount(2);
         var firstBook = list.FirstOrDefault(b => b.Id == book1.Id);
         var secondBook = list.FirstOrDefault(b => b.Id == book2.Id);
-        Guard.Against.Null(firstBook);
-        Guard.Against.Null(secondBook);
+        firstBook.Should().NotBeNull();
+        secondBook.Should().NotBeNull();
         firstBook.ReadingDates.Should().HaveCount(1);
         secondBook.ReadingDates.Should().HaveCount(2);
     }
@@ -270,7 +269,7 @@ public sealed class BookRepositoryTests(IntegrationTestWebAppFactory factory) : 
 
         // Assert
         result.Should().NotBeNull();
-        Guard.Against.Null(result);
+        result.Should().NotBeNull();
         result.Id.Should().Be(book.Id);
         result.ISBN.Should().Be("9780785199012");
     }
@@ -288,7 +287,7 @@ public sealed class BookRepositoryTests(IntegrationTestWebAppFactory factory) : 
 
         // Assert
         result.Should().NotBeNull();
-        Guard.Against.Null(result);
+        result.Should().NotBeNull();
         result.ISBN.Should().Be("9780785200123");
     }
 
@@ -353,7 +352,7 @@ public sealed class BookRepositoryTests(IntegrationTestWebAppFactory factory) : 
 
         // Assert
         result.Should().NotBeNull();
-        Guard.Against.Null(result);
+        result.Should().NotBeNull();
         result.ISBN.Should().Be("043965548X");
     }
 
@@ -370,7 +369,7 @@ public sealed class BookRepositoryTests(IntegrationTestWebAppFactory factory) : 
 
         // Assert
         result.Should().NotBeNull();
-        Guard.Against.Null(result);
+        result.Should().NotBeNull();
         result.ISBN.Should().Be("9780785202345");
     }
 
@@ -387,7 +386,7 @@ public sealed class BookRepositoryTests(IntegrationTestWebAppFactory factory) : 
 
         // Assert
         result.Should().NotBeNull();
-        Guard.Against.Null(result);
+        result.Should().NotBeNull();
         result.ISBN.Should().Be("043965548X");
     }
 
@@ -405,7 +404,7 @@ public sealed class BookRepositoryTests(IntegrationTestWebAppFactory factory) : 
 
         // Assert
         result.Should().NotBeNull();
-        Guard.Against.Null(result);
+        result.Should().NotBeNull();
         result.Id.Should().Be(book.Id);
         result.Library!.Name.Should().Be(otherLibrary.Name);
     }
@@ -465,7 +464,7 @@ public sealed class BookRepositoryTests(IntegrationTestWebAppFactory factory) : 
 
         // Assert
         var savedBook = await BookRepository.GetByIdAsync(book.Id);
-        Guard.Against.Null(savedBook);
+        savedBook.Should().NotBeNull();
         savedBook.Authors.Should().Be("Brian K. Vaughan, Fiona Staples");
         savedBook.Publishers.Should().Be("Image Comics");
         savedBook.PublishDate.Should().Be(publishDate);
@@ -487,7 +486,7 @@ public sealed class BookRepositoryTests(IntegrationTestWebAppFactory factory) : 
 
         // Assert
         var savedBook = await BookRepository.GetByIdAsync(book.Id);
-        Ardalis.GuardClauses.Guard.Against.Null(savedBook);
+        savedBook.Should().NotBeNull();
         savedBook.ReadingDates.Should().HaveCount(1);
     }
 
@@ -549,7 +548,7 @@ public sealed class BookRepositoryTests(IntegrationTestWebAppFactory factory) : 
 
         // Assert
         var savedBook = await BookRepository.GetByIdAsync(book.Id);
-        Guard.Against.Null(savedBook);
+        savedBook.Should().NotBeNull();
         savedBook.Authors.Should().Be("Brian K. Vaughan, Fiona Staples");
         savedBook.Publishers.Should().Be("Image Comics, DC Comics");
         savedBook.PublishDate.Should().Be(updatedPublishDate);
@@ -571,7 +570,7 @@ public sealed class BookRepositoryTests(IntegrationTestWebAppFactory factory) : 
 
         var result = await BookRepository.GetByIdAsync(book.Id) as DigitalBook;
 
-        Guard.Against.Null(result);
+        result.Should().NotBeNull();
         result.IsbnCandidates.Should().Equal("9782800112343", "2205056174");
         result.IsbnScannedAt.Should().Be(scannedAt);
     }

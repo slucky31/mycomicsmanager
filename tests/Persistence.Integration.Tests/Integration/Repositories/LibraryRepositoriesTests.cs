@@ -1,5 +1,4 @@
 
-using Ardalis.GuardClauses;
 using Base.Integration.Tests;
 using Domain.Extensions;
 using Domain.Libraries;
@@ -27,7 +26,7 @@ public sealed class LibraryRepositoriesTests(IntegrationTestWebAppFactory factor
         // Assert
         LibraryRepository.Count().Should().Be(1);
         var savedLib = await LibraryRepository.GetByIdAsync(lib.Id);
-        Guard.Against.Null(savedLib);
+        savedLib.Should().NotBeNull();
         savedLib.Name.Should().Be("name");
         savedLib.RelativePath.Should().Be("name".RemoveDiacritics().ToUpperInvariant());
     }
@@ -65,7 +64,7 @@ public sealed class LibraryRepositoriesTests(IntegrationTestWebAppFactory factor
         // Assert
         LibraryRepository.Count().Should().Be(1);
         var savedLib = await LibraryRepository.GetByIdAsync(lib.Id);
-        Guard.Against.Null(savedLib);
+        savedLib.Should().NotBeNull();
         savedLib.Name.Should().Be("name-update");
         savedLib.RelativePath.Should().Be("name-update".RemoveDiacritics().ToUpperInvariant());
     }

@@ -1,6 +1,5 @@
 using Application.Abstractions.Messaging;
 using Application.Interfaces;
-using Ardalis.GuardClauses;
 using Domain.ImportJobs;
 using Domain.Libraries;
 using Domain.Primitives;
@@ -14,7 +13,7 @@ public sealed class ForceFailImportJobCommandHandler(
 {
     public async Task<Result> Handle(ForceFailImportJobCommand request, CancellationToken cancellationToken)
     {
-        Guard.Against.Null(request);
+        ArgumentNullException.ThrowIfNull(request);
 
         var job = await importJobRepository.GetByIdAsync(request.ImportJobId, cancellationToken);
         if (job is null)

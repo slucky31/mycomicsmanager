@@ -1,6 +1,5 @@
 using Application.Abstractions.Messaging;
 using Application.Books.MoveTargets;
-using Ardalis.GuardClauses;
 using Domain.Books;
 using Domain.Primitives;
 using Microsoft.Extensions.Logging;
@@ -15,7 +14,7 @@ public sealed class MoveBooksCommandHandler(
 {
     public async Task<Result<MoveBooksResult>> Handle(MoveBooksCommand request, CancellationToken cancellationToken)
     {
-        Guard.Against.Null(request);
+        ArgumentNullException.ThrowIfNull(request);
         if (request.BookIds is null || request.BookIds.Count == 0 || request.BookIds.Count > GetBookMoveTargetsQueryHandler.MaxBooks
             || request.BookIds.Contains(Guid.Empty) || request.TargetLibraryId == Guid.Empty || request.UserId == Guid.Empty)
         {

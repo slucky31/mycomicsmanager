@@ -9,8 +9,4 @@
     <Product>MCM</Product>
   </PropertyGroup>
 
-  <ItemGroup>
-    <PackageReference Include="Ardalis.GuardClauses" />
-  </ItemGroup>
-
 </Project>

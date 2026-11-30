@@ -1,7 +1,6 @@
 using Application.Abstractions.Messaging;
 using Application.Helpers;
 using Application.Interfaces;
-using Ardalis.GuardClauses;
 using Domain.Books;
 using Domain.Libraries;
 using Domain.Primitives;
@@ -17,7 +16,7 @@ public sealed class CreateBookCommandHandler(
 {
     public async Task<Result<Book>> Handle(CreateBookCommand request, CancellationToken cancellationToken)
     {
-        Guard.Against.Null(request);
+        ArgumentNullException.ThrowIfNull(request);
 
         // Check if parameters are not null or empty
         if (string.IsNullOrWhiteSpace(request.Title) || string.IsNullOrWhiteSpace(request.ISBN) || string.IsNullOrWhiteSpace(request.Serie)

@@ -1,5 +1,4 @@
 
-using Ardalis.GuardClauses;
 using Base.Integration.Tests;
 using Domain.Libraries;
 
@@ -26,7 +25,7 @@ public class UnitOfWorkTests(IntegrationTestWebAppFactory factory) : LibraryInte
         var list = Context.Libraries.Where(l => l.Name == libName).ToList();
         list.Should().HaveCount(1);
         var savedLib = list[0];
-        Guard.Against.Null(savedLib);
+        savedLib.Should().NotBeNull();
         savedLib.CreatedOnUtc.Should().NotBe(null);
     }
 
@@ -51,10 +50,10 @@ public class UnitOfWorkTests(IntegrationTestWebAppFactory factory) : LibraryInte
         var list = Context.Libraries.Where(l => l.Name == libName).ToList();
         list.Should().HaveCount(1);
         var savedLib = list[0];
-        Guard.Against.Null(savedLib);
+        savedLib.Should().NotBeNull();
         savedLib.CreatedOnUtc.Should().NotBe(null);
         savedLib.ModifiedOnUtc.Should().NotBe(null);
-        Guard.Against.Null(savedLib.ModifiedOnUtc);
+        savedLib.ModifiedOnUtc.Should().NotBeNull();
         savedLib.CreatedOnUtc.Should().BeBefore(savedLib.ModifiedOnUtc.Value);
     }
 }

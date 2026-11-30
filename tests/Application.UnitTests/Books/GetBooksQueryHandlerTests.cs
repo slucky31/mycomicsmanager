@@ -1,6 +1,5 @@
 using Application.Books.List;
 using Application.Interfaces;
-using Ardalis.GuardClauses;
 using Domain.Books;
 using Domain.Libraries;
 using NSubstitute;
@@ -44,7 +43,7 @@ public class GetBooksQueryHandlerTests
         var result = await _handler.Handle(s_query, TestContext.Current.CancellationToken);
 
         // Assert
-        Guard.Against.Null(result.Value);
+        result.Value.Should().NotBeNull();
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().HaveCount(3);
         result.Value.Should().Contain(book1);
@@ -64,7 +63,7 @@ public class GetBooksQueryHandlerTests
         var result = await _handler.Handle(s_query, TestContext.Current.CancellationToken);
 
         // Assert
-        Guard.Against.Null(result.Value);
+        result.Value.Should().NotBeNull();
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().BeEmpty();
         await _bookRepositoryMock.Received(1).ListByUserIdAsync(s_userId, Arg.Any<CancellationToken>());
@@ -98,7 +97,7 @@ public class GetBooksQueryHandlerTests
         var result = await _handler.Handle(s_query, TestContext.Current.CancellationToken);
 
         // Assert
-        Guard.Against.Null(result.Value);
+        result.Value.Should().NotBeNull();
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().HaveCount(2);
 
@@ -130,7 +129,7 @@ public class GetBooksQueryHandlerTests
         var result = await _handler.Handle(s_query, TestContext.Current.CancellationToken);
 
         // Assert
-        Guard.Against.Null(result.Value);
+        result.Value.Should().NotBeNull();
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().HaveCount(1);
         result.Value[0].Should().Be(singleBook);
@@ -152,7 +151,7 @@ public class GetBooksQueryHandlerTests
         var result = await _handler.Handle(s_query, TestContext.Current.CancellationToken);
 
         // Assert
-        Guard.Against.Null(result.Value);
+        result.Value.Should().NotBeNull();
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().HaveCount(10);
     }
@@ -172,7 +171,7 @@ public class GetBooksQueryHandlerTests
         var result = await _handler.Handle(s_query, TestContext.Current.CancellationToken);
 
         // Assert
-        Guard.Against.Null(result.Value);
+        result.Value.Should().NotBeNull();
         result.IsSuccess.Should().BeTrue();
         result.Value[0].Should().Be(book1);
         result.Value[1].Should().Be(book2);
@@ -194,7 +193,7 @@ public class GetBooksQueryHandlerTests
         var result = await _handler.Handle(s_query, TestContext.Current.CancellationToken);
 
         // Assert
-        Guard.Against.Null(result.Value);
+        result.Value.Should().NotBeNull();
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().HaveCount(3);
         result.Value.Should().Contain(b => b.VolumeNumber == 1);
@@ -218,7 +217,7 @@ public class GetBooksQueryHandlerTests
         var result = await _handler.Handle(s_query, TestContext.Current.CancellationToken);
 
         // Assert
-        Guard.Against.Null(result.Value);
+        result.Value.Should().NotBeNull();
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().BeSameAs(books);
     }
@@ -238,7 +237,7 @@ public class GetBooksQueryHandlerTests
         var result = await _handler.Handle(s_query, TestContext.Current.CancellationToken);
 
         // Assert
-        Guard.Against.Null(result.Value);
+        result.Value.Should().NotBeNull();
         result.IsSuccess.Should().BeTrue();
         result.Value[0].ImageLink.Should().Be("https://example.com/image1.jpg");
         result.Value[1].ImageLink.Should().Be(string.Empty);

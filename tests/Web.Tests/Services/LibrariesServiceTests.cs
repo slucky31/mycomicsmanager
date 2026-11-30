@@ -6,7 +6,6 @@ using Application.Libraries.GetById;
 using Application.Libraries.List;
 using Application.Libraries.Summaries;
 using Application.Libraries.Update;
-using Ardalis.GuardClauses;
 using AwesomeAssertions;
 using Domain.Libraries;
 using Domain.Primitives;
@@ -149,7 +148,7 @@ public sealed class LibrariesServiceTests
         var result = await _service.GetById(libraryId.ToString());
 
         // Assert
-        Guard.Against.Null(result.Value);
+        result.Value.Should().NotBeNull();
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().Be(expectedLibrary);
         result.Value.Name.Should().Be("My Comics Library");
@@ -196,7 +195,7 @@ public sealed class LibrariesServiceTests
         var result = await _service.Create(request, TestContext.Current.CancellationToken);
 
         // Assert
-        Guard.Against.Null(result.Value);
+        result.Value.Should().NotBeNull();
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().Be(expectedLibrary);
         result.Value.Name.Should().Be(request.Name);
@@ -292,7 +291,7 @@ public sealed class LibrariesServiceTests
         var result = await _service.Update(request, TestContext.Current.CancellationToken);
 
         // Assert
-        Guard.Against.Null(result.Value);
+        result.Value.Should().NotBeNull();
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().Be(expectedLibrary);
         result.Value.Name.Should().Be(name);
@@ -435,7 +434,7 @@ public sealed class LibrariesServiceTests
         var result = await _service.FilterBy("test", LibrariesColumn.Name, SortOrder.Ascending, 1, 10, TestContext.Current.CancellationToken);
 
         // Assert
-        Guard.Against.Null(result.Value);
+        result.Value.Should().NotBeNull();
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().Be(pagedList);
         result.Value.Items.Should().HaveCount(2);

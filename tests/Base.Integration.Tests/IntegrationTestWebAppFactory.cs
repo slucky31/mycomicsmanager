@@ -1,5 +1,4 @@
 using Application.Libraries;
-using Ardalis.GuardClauses;
 using Hangfire;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -29,7 +28,7 @@ public sealed class IntegrationTestWebAppFactory : WebApplicationFactory<Program
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
-        Guard.Against.Null(builder);
+        ArgumentNullException.ThrowIfNull(builder);
 
         builder.ConfigureAppConfiguration((_, conf) =>
         {
@@ -44,7 +43,10 @@ public sealed class IntegrationTestWebAppFactory : WebApplicationFactory<Program
             // Read the test connection string before adding further overrides.
             var tempConfig = conf.Build();
             _connectionString = tempConfig.GetConnectionString("NeonConnectionUnitTests") ?? string.Empty;
-            Guard.Against.NullOrEmpty(_connectionString);
+            if (string.IsNullOrEmpty(_connectionString))
+            {
+                throw new InvalidOperationException("ConnectionStrings:NeonConnectionUnitTests is missing.");
+            }
 
             // Override Import directories: Program calls Directory.CreateDirectory at startup
             // /data/* is not writable on GitHub Actions runners.

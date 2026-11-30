@@ -1,7 +1,6 @@
 using Application.Abstractions.Messaging;
 using Application.Interfaces;
 using Application.Libraries;
-using Ardalis.GuardClauses;
 using Domain.Primitives;
 
 namespace Application.ImportJobs.MigrateLegacy;
@@ -15,7 +14,7 @@ public sealed class StartLegacyMigrationCommandHandler(
 {
     public async Task<Result<int>> Handle(StartLegacyMigrationCommand request, CancellationToken cancellationToken)
     {
-        Guard.Against.Null(request);
+        ArgumentNullException.ThrowIfNull(request);
         var plan = await LegacyMigrationPlan.CreateAsync(request.Count, request.UserId, libraryReadService, legacyLibrarySource, cancellationToken);
         if (plan.IsFailure)
         {
