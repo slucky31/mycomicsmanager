@@ -2,7 +2,6 @@ using Application.Abstractions.Messaging;
 using Application.ImportJobs.Create;
 using Application.Interfaces;
 using Application.Libraries.Create;
-using Ardalis.GuardClauses;
 using Domain.Extensions;
 using Domain.FeedImports;
 using Domain.Libraries;
@@ -43,7 +42,7 @@ public sealed class DownloadFeedImportDecisionCommandHandler(
 
     public async Task<Result> Handle(DownloadFeedImportDecisionCommand command, CancellationToken cancellationToken)
     {
-        Guard.Against.Null(command);
+        ArgumentNullException.ThrowIfNull(command);
         if (command.DecisionId == Guid.Empty)
         {
             return FeedImportError.BadRequest;
@@ -218,8 +217,8 @@ public sealed class DownloadFeedImportDecisionCommandHandler(
 
     public static IReadOnlyList<DownloadMirror> OrderByPriority(IReadOnlyList<DownloadMirror> mirrors, IReadOnlyList<string> hosterPriority)
     {
-        Guard.Against.Null(mirrors);
-        Guard.Against.Null(hosterPriority);
+        ArgumentNullException.ThrowIfNull(mirrors);
+        ArgumentNullException.ThrowIfNull(hosterPriority);
 
         int Rank(DownloadMirror mirror)
         {

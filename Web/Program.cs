@@ -5,7 +5,6 @@ using Application.ImportJobs;
 using Application.ImportJobs.Process;
 using Application.Interfaces;
 using Application.Libraries.RenameLegacyImported;
-using Ardalis.GuardClauses;
 using Auth0.AspNetCore.Authentication;
 using Hangfire;
 using Hangfire.PostgreSql;
@@ -30,7 +29,6 @@ using Web.Infrastructure;
 using Web.Services;
 
 var builder = WebApplication.CreateBuilder(args);
-Guard.Against.Null(builder);
 
 var configuration = builder.Configuration;
 
@@ -40,7 +38,10 @@ builder.Services.AddProblemDetails();
 
 // Get connection string from configuration
 var connectionString = configuration.GetConnectionString("DefaultConnection");
-Guard.Against.NullOrWhiteSpace(connectionString);
+if (string.IsNullOrWhiteSpace(connectionString))
+{
+    throw new InvalidOperationException("ConnectionStrings:DefaultConnection is missing.");
+}
 
 // Config Import settings
 var importSection = builder.Configuration.GetSection("Import");

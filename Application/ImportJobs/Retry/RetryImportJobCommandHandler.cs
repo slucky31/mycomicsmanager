@@ -1,6 +1,5 @@
 using Application.Abstractions.Messaging;
 using Application.Interfaces;
-using Ardalis.GuardClauses;
 using Domain.ImportJobs;
 using Domain.Primitives;
 using Microsoft.Extensions.Logging;
@@ -20,7 +19,7 @@ public sealed class RetryImportJobCommandHandler(
 
     public async Task<Result> Handle(RetryImportJobCommand request, CancellationToken cancellationToken)
     {
-        Guard.Against.Null(request);
+        ArgumentNullException.ThrowIfNull(request);
 
         var loaded = await failedJobLoader.LoadAsync(request.ImportJobId, request.UserId, cancellationToken);
         if (loaded.IsFailure)

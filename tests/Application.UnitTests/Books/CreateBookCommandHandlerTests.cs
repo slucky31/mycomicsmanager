@@ -1,7 +1,6 @@
 using Application.Books.Create;
 using Application.Helpers;
 using Application.Interfaces;
-using Ardalis.GuardClauses;
 using Domain.Books;
 using Domain.Libraries;
 using Domain.Primitives;
@@ -55,7 +54,7 @@ public class CreateBookCommandHandlerTests
         var result = await _handler.Handle(s_validCommand, TestContext.Current.CancellationToken);
 
         // Assert
-        Guard.Against.Null(result.Value);
+        result.Value.Should().NotBeNull();
         result.IsSuccess.Should().BeTrue();
         result.Value.Serie.Should().Be(s_validCommand.Serie);
         result.Value.Title.Should().Be(s_validCommand.Title);
@@ -230,7 +229,7 @@ public class CreateBookCommandHandlerTests
 
         // Assert
         result.IsSuccess.Should().BeTrue();
-        Guard.Against.Null(result.Value);
+        result.Value.Should().NotBeNull();
         result.Value.ISBN.Should().Be(IsbnHelper.NormalizeIsbn(isbn10Command.ISBN));
         _bookRepositoryMock.Received(1).Add(Arg.Any<Book>());
         await _unitOfWorkMock.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
@@ -250,7 +249,7 @@ public class CreateBookCommandHandlerTests
 
         // Assert
         result.IsSuccess.Should().BeTrue();
-        Guard.Against.Null(result.Value);
+        result.Value.Should().NotBeNull();
         result.Value.ISBN.Should().Be(IsbnHelper.NormalizeIsbn(isbn13Command.ISBN));
         _bookRepositoryMock.Received(1).Add(Arg.Any<Book>());
         await _unitOfWorkMock.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
@@ -270,7 +269,7 @@ public class CreateBookCommandHandlerTests
 
         // Assert
         result.IsSuccess.Should().BeTrue();
-        Guard.Against.Null(result.Value);
+        result.Value.Should().NotBeNull();
         result.Value.VolumeNumber.Should().Be(1);
         result.Value.ImageLink.Should().Be(string.Empty);
         _bookRepositoryMock.Received(1).Add(Arg.Any<Book>());
@@ -291,7 +290,7 @@ public class CreateBookCommandHandlerTests
 
         // Assert
         result.IsSuccess.Should().BeTrue();
-        Guard.Against.Null(result.Value);
+        result.Value.Should().NotBeNull();
         result.Value.ReadingDates.Should().HaveCount(1);
         result.Value.ReadingDates[0].Rating.Should().Be(5);
     }
@@ -310,7 +309,7 @@ public class CreateBookCommandHandlerTests
 
         // Assert
         result.IsSuccess.Should().BeTrue();
-        Guard.Against.Null(result.Value);
+        result.Value.Should().NotBeNull();
         result.Value.ReadingDates.Should().BeEmpty();
         _bookRepositoryMock.Received(1).Add(Arg.Any<Book>());
     }
@@ -505,7 +504,7 @@ public class CreateBookCommandHandlerTests
 
         // Assert
         result.IsSuccess.Should().BeTrue();
-        Guard.Against.Null(result.Value);
+        result.Value.Should().NotBeNull();
         result.Value.Authors.Should().Be(authors);
         result.Value.Publishers.Should().Be(publishers);
         result.Value.PublishDate.Should().Be(publishDate);
@@ -542,7 +541,7 @@ public class CreateBookCommandHandlerTests
 
         // Assert
         result.IsSuccess.Should().BeTrue();
-        Guard.Against.Null(result.Value);
+        result.Value.Should().NotBeNull();
         result.Value.Authors.Should().Be(authors);
         result.Value.Publishers.Should().Be(publishers);
         result.Value.PublishDate.Should().BeNull();
@@ -574,7 +573,7 @@ public class CreateBookCommandHandlerTests
 
         // Assert
         result.IsSuccess.Should().BeTrue();
-        Guard.Against.Null(result.Value);
+        result.Value.Should().NotBeNull();
         result.Value.PublishDate.Should().Be(publishDate);
         result.Value.Authors.Should().BeEmpty();
         result.Value.Publishers.Should().BeEmpty();
@@ -606,7 +605,7 @@ public class CreateBookCommandHandlerTests
 
         // Assert
         result.IsSuccess.Should().BeTrue();
-        Guard.Against.Null(result.Value);
+        result.Value.Should().NotBeNull();
         result.Value.NumberOfPages.Should().Be(numberOfPages);
         result.Value.Authors.Should().BeEmpty();
         result.Value.Publishers.Should().BeEmpty();
@@ -635,7 +634,7 @@ public class CreateBookCommandHandlerTests
 
         // Assert
         result.IsSuccess.Should().BeTrue();
-        Guard.Against.Null(result.Value);
+        result.Value.Should().NotBeNull();
         result.Value.Authors.Should().BeEmpty();
         result.Value.Publishers.Should().BeEmpty();
         result.Value.PublishDate.Should().BeNull();
@@ -667,7 +666,7 @@ public class CreateBookCommandHandlerTests
 
         // Assert
         result.IsSuccess.Should().BeTrue();
-        Guard.Against.Null(result.Value);
+        result.Value.Should().NotBeNull();
         result.Value.Authors.Should().BeEmpty();
         result.Value.Publishers.Should().BeEmpty();
     }
@@ -696,7 +695,7 @@ public class CreateBookCommandHandlerTests
 
         // Assert
         result.IsSuccess.Should().BeTrue();
-        Guard.Against.Null(result.Value);
+        result.Value.Should().NotBeNull();
         result.Value.Authors.Should().Be(authors);
     }
 
@@ -724,7 +723,7 @@ public class CreateBookCommandHandlerTests
 
         // Assert
         result.IsSuccess.Should().BeTrue();
-        Guard.Against.Null(result.Value);
+        result.Value.Should().NotBeNull();
         result.Value.Publishers.Should().Be(publishers);
     }
 
@@ -758,7 +757,7 @@ public class CreateBookCommandHandlerTests
 
         // Assert
         result.IsSuccess.Should().BeTrue();
-        Guard.Against.Null(result.Value);
+        result.Value.Should().NotBeNull();
         result.Value.PublishDate.Should().Be(publishDate);
         result.Value.NumberOfPages.Should().Be(11);
     }
@@ -793,7 +792,7 @@ public class CreateBookCommandHandlerTests
 
         // Assert
         result.IsSuccess.Should().BeTrue();
-        Guard.Against.Null(result.Value);
+        result.Value.Should().NotBeNull();
         result.Value.NumberOfPages.Should().Be(numberOfPages);
     }
 
@@ -827,7 +826,7 @@ public class CreateBookCommandHandlerTests
 
         // Assert
         result.IsSuccess.Should().BeTrue();
-        Guard.Against.Null(result.Value);
+        result.Value.Should().NotBeNull();
         result.Value.Serie.Should().Be(serie);
         result.Value.Title.Should().Be(title);
         result.Value.ISBN.Should().Be(normalizedIsbn);

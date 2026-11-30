@@ -1,5 +1,4 @@
 using Application.Interfaces;
-using Ardalis.GuardClauses;
 using Domain.Users;
 using Microsoft.EntityFrameworkCore;
 
@@ -9,7 +8,6 @@ public class UserRepository(ApplicationDbContext dbContext) : IRepository<User, 
 {
     public async Task<User?> GetByIdAsync(Guid id)
     {
-        Guard.Against.Null(id);
         return await dbContext.Set<User>().SingleOrDefaultAsync(p => p.Id == id);
     }
 

@@ -1,6 +1,5 @@
 using Application.Abstractions.Messaging;
 using Application.Interfaces;
-using Ardalis.GuardClauses;
 using Domain.FeedImports;
 using Domain.Primitives;
 
@@ -15,7 +14,7 @@ public sealed class GetHostStatusOverviewQueryHandler(
 
     public async Task<Result<HostStatusOverview>> Handle(GetHostStatusOverviewQuery query, CancellationToken cancellationToken)
     {
-        Guard.Against.Null(query);
+        ArgumentNullException.ThrowIfNull(query);
 
         var utcNow = timeProvider.GetUtcNow().UtcDateTime;
         var changes = await changeRepository.ListSinceAsync(utcNow - FeedImportConstants.HostStatusRetention, cancellationToken);

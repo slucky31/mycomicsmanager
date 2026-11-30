@@ -1,7 +1,6 @@
 using Application.Abstractions.Messaging;
 using Application.Helpers;
 using Application.Interfaces;
-using Ardalis.GuardClauses;
 using Domain.Books;
 using Domain.Libraries;
 using Domain.Primitives;
@@ -16,7 +15,7 @@ public sealed class UpdateBookCommandHandler(
 {
     public async Task<Result<Book>> Handle(UpdateBookCommand request, CancellationToken cancellationToken)
     {
-        Guard.Against.Null(request);
+        ArgumentNullException.ThrowIfNull(request);
 
         if (string.IsNullOrEmpty(request.Title) || string.IsNullOrEmpty(request.Serie))
         {

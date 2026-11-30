@@ -1,6 +1,5 @@
 using Application.Abstractions.Messaging;
 using Application.Interfaces;
-using Ardalis.GuardClauses;
 using Domain.FeedImports;
 using Domain.Primitives;
 using Microsoft.Extensions.Logging;
@@ -25,7 +24,7 @@ public sealed class SyncFeedImportsCommandHandler(
 
     public async Task<Result<SyncFeedImportsResult>> Handle(SyncFeedImportsCommand command, CancellationToken cancellationToken)
     {
-        Guard.Against.Null(command);
+        ArgumentNullException.ThrowIfNull(command);
 
         var categoryName = minifluxSettings.Value.CategoryName?.Trim();
         if (command.UserId == Guid.Empty || string.IsNullOrEmpty(categoryName))

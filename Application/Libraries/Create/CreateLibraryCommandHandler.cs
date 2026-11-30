@@ -1,7 +1,6 @@
 using Application.Abstractions.Messaging;
 using Application.ImportJobs;
 using Application.Interfaces;
-using Ardalis.GuardClauses;
 using Domain.Libraries;
 using Domain.Primitives;
 
@@ -11,7 +10,7 @@ public sealed class CreateLibraryCommandHandler(IRepository<Library, Guid> libra
 {
     public async Task<Result<Library>> Handle(CreateLibraryCommand request, CancellationToken cancellationToken)
     {
-        Guard.Against.Null(request);
+        ArgumentNullException.ThrowIfNull(request);
 
         // Check if a library with the same name and userId doesn't already exist
         if (await libraryReadService.ExistsByNameAsync(request.Name, request.UserId, cancellationToken: cancellationToken))

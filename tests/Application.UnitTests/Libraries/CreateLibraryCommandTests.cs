@@ -2,7 +2,6 @@ using Application.ImportJobs;
 using Application.Interfaces;
 using Application.Libraries;
 using Application.Libraries.Create;
-using Ardalis.GuardClauses;
 using Domain.Errors;
 using Domain.Libraries;
 using Domain.Primitives;
@@ -44,7 +43,7 @@ public class CreateLibraryCommandTests
 
         // Act
         var result = await _handler.Handle(s_command, TestContext.Current.CancellationToken);
-        Guard.Against.Null(result.Value);
+        result.Value.Should().NotBeNull();
 
         // Assert
         result.IsSuccess.Should().BeTrue();

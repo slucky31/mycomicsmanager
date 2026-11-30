@@ -1,7 +1,6 @@
 using System.Security.Claims;
 using Application.Interfaces;
 using Application.Users;
-using Ardalis.GuardClauses;
 using Domain.Users;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Components.Server;
@@ -29,8 +28,8 @@ internal sealed class CustomAuthenticationStateProvider(
         var authState = await base.GetAuthenticationStateAsync();
         var user = authState.User;
 
-        Guard.Against.Null(user.Identity);
-        if (user.Identity.IsAuthenticated)
+        var identity = user.Identity ?? throw new InvalidOperationException("The authentication state has no identity.");
+        if (identity.IsAuthenticated)
         {
             var sub = UserIdentity.GetSub(user);
             if (!string.IsNullOrEmpty(sub))

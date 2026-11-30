@@ -1,7 +1,6 @@
 using Application.Abstractions.Messaging;
 using Application.Interfaces;
 using Application.Users;
-using Ardalis.GuardClauses;
 using Domain.Books;
 using Domain.Primitives;
 using Domain.Users;
@@ -12,7 +11,7 @@ public sealed class SearchBooksQueryHandler(IBookReadService bookReadService, IR
 {
     public async Task<Result<BookSearchResult>> Handle(SearchBooksQuery request, CancellationToken cancellationToken)
     {
-        Guard.Against.Null(request);
+        ArgumentNullException.ThrowIfNull(request);
 
         if (string.IsNullOrWhiteSpace(request.SearchTerm) || request.BookLimit <= 0)
         {

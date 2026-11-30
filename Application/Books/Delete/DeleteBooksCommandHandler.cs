@@ -1,5 +1,4 @@
 using Application.Abstractions.Messaging;
-using Ardalis.GuardClauses;
 using Domain.Books;
 using Domain.Primitives;
 using Microsoft.Extensions.Logging;
@@ -17,7 +16,7 @@ public sealed class DeleteBooksCommandHandler(
 
     public async Task<Result<DeleteBooksResult>> Handle(DeleteBooksCommand request, CancellationToken cancellationToken)
     {
-        Guard.Against.Null(request);
+        ArgumentNullException.ThrowIfNull(request);
         if (request.BookIds is null || request.BookIds.Count == 0 || request.BookIds.Count > MaxBooks
             || request.BookIds.Contains(Guid.Empty) || request.UserId == Guid.Empty)
         {

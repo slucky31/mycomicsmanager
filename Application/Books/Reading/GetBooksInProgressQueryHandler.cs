@@ -1,7 +1,6 @@
 using Application.Abstractions.Messaging;
 using Application.Interfaces;
 using Application.Users;
-using Ardalis.GuardClauses;
 using Domain.Books;
 using Domain.Primitives;
 using Domain.Users;
@@ -14,7 +13,7 @@ public sealed class GetBooksInProgressQueryHandler(
 {
     public async Task<Result<IReadOnlyList<BookInProgressDto>>> Handle(GetBooksInProgressQuery request, CancellationToken cancellationToken)
     {
-        Guard.Against.Null(request);
+        ArgumentNullException.ThrowIfNull(request);
 
         if (request.UserId == Guid.Empty)
         {

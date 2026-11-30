@@ -2,7 +2,6 @@ using Application.Abstractions.Messaging;
 using Application.Interfaces;
 using Application.Libraries;
 using Application.Users;
-using Ardalis.GuardClauses;
 using Domain.Books;
 using Domain.FeedImports;
 using Domain.Libraries;
@@ -23,7 +22,7 @@ public sealed class GetBookMoveTargetsQueryHandler(
 
     public async Task<Result<BookMoveTargets>> Handle(GetBookMoveTargetsQuery request, CancellationToken cancellationToken)
     {
-        Guard.Against.Null(request);
+        ArgumentNullException.ThrowIfNull(request);
         if (request.BookIds is null || request.BookIds.Count == 0 || request.BookIds.Count > MaxBooks
             || request.BookIds.Contains(Guid.Empty) || request.UserId == Guid.Empty)
         {

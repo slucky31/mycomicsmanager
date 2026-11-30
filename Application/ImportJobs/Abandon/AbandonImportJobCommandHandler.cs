@@ -1,6 +1,5 @@
 using Application.Abstractions.Messaging;
 using Application.Interfaces;
-using Ardalis.GuardClauses;
 using Domain.Primitives;
 
 namespace Application.ImportJobs.Abandon;
@@ -14,7 +13,7 @@ public sealed class AbandonImportJobCommandHandler(
 {
     public async Task<Result> Handle(AbandonImportJobCommand request, CancellationToken cancellationToken)
     {
-        Guard.Against.Null(request);
+        ArgumentNullException.ThrowIfNull(request);
 
         var loaded = await failedJobLoader.LoadAsync(request.ImportJobId, request.UserId, cancellationToken);
         if (loaded.IsFailure)

@@ -1,6 +1,5 @@
 using Application.Books.GetById;
 using Application.Interfaces;
-using Ardalis.GuardClauses;
 using Domain.Books;
 using Domain.Libraries;
 using NSubstitute;
@@ -88,7 +87,7 @@ public sealed class GetBookQueryHandlerTests
         var result = await _handler.Handle(query, TestContext.Current.CancellationToken);
 
         // Assert
-        Guard.Against.Null(result.Value);
+        result.Value.Should().NotBeNull();
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().BeSameAs(expectedBook);
         result.Value.Serie.Should().Be("Test Serie");

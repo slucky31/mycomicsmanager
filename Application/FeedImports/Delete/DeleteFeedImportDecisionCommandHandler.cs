@@ -1,6 +1,5 @@
 using Application.Abstractions.Messaging;
 using Application.Interfaces;
-using Ardalis.GuardClauses;
 using Domain.FeedImports;
 using Domain.ImportJobs;
 using Domain.Primitives;
@@ -18,7 +17,7 @@ public sealed class DeleteFeedImportDecisionCommandHandler(
 {
     public async Task<Result> Handle(DeleteFeedImportDecisionCommand command, CancellationToken cancellationToken)
     {
-        Guard.Against.Null(command);
+        ArgumentNullException.ThrowIfNull(command);
         if (command.DecisionId == Guid.Empty || command.UserId == Guid.Empty)
         {
             return FeedImportError.BadRequest;

@@ -1,7 +1,6 @@
 using Application.Abstractions.Messaging;
 using Application.FeedImports.Analysis;
 using Application.Interfaces;
-using Ardalis.GuardClauses;
 using Domain.Extensions;
 using Domain.FeedImports;
 using Domain.Primitives;
@@ -28,7 +27,7 @@ public sealed class AnalyzeFeedImportDecisionCommandHandler(
 
     public async Task<Result> Handle(AnalyzeFeedImportDecisionCommand command, CancellationToken cancellationToken)
     {
-        Guard.Against.Null(command);
+        ArgumentNullException.ThrowIfNull(command);
         if (command.DecisionId == Guid.Empty)
         {
             return FeedImportError.BadRequest;

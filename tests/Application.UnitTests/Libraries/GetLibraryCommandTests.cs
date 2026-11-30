@@ -1,6 +1,5 @@
 using Application.Interfaces;
 using Application.Libraries.GetById;
-using Ardalis.GuardClauses;
 using Domain.Libraries;
 using NSubstitute;
 using NSubstitute.ReceivedExtensions;
@@ -45,7 +44,7 @@ public class GetLibraryCommandTests
 
         // Act
         var result = await _handler.Handle(query, TestContext.Current.CancellationToken);
-        Guard.Against.Null(result.Value);
+        result.Value.Should().NotBeNull();
 
         // Assert
         result.IsSuccess.Should().BeTrue();

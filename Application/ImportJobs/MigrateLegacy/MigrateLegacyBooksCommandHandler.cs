@@ -1,6 +1,5 @@
 using Application.Abstractions.Messaging;
 using Application.Libraries;
-using Ardalis.GuardClauses;
 using Domain.Primitives;
 using Microsoft.Extensions.Logging;
 
@@ -18,7 +17,7 @@ public sealed class MigrateLegacyBooksCommandHandler(
 
     public async Task<Result<MigrateLegacyBooksResult>> Handle(MigrateLegacyBooksCommand command, CancellationToken cancellationToken)
     {
-        Guard.Against.Null(command);
+        ArgumentNullException.ThrowIfNull(command);
         var plan = await LegacyMigrationPlan.CreateAsync(command.Count, command.UserId, libraryReadService, legacyLibrarySource, cancellationToken);
         if (plan.IsFailure)
         {

@@ -1,7 +1,6 @@
 using Application.Abstractions.Messaging;
 using Application.Interfaces;
 using Application.Users;
-using Ardalis.GuardClauses;
 using Domain.Libraries;
 using Domain.Primitives;
 using Domain.Statistics;
@@ -19,7 +18,7 @@ public sealed class GetStatisticsQueryHandler(
 
     public async Task<Result<StatisticsDto>> Handle(GetStatisticsQuery request, CancellationToken cancellationToken)
     {
-        Guard.Against.Null(request);
+        ArgumentNullException.ThrowIfNull(request);
 
         if (request.UserId == Guid.Empty || request.LibraryId == Guid.Empty)
         {

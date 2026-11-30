@@ -1,5 +1,4 @@
 using Application.Abstractions.Messaging;
-using Ardalis.GuardClauses;
 using Domain.Primitives;
 
 namespace Application.ImportJobs.MigrateLegacy;
@@ -8,7 +7,7 @@ public sealed class CountLegacyFilesQueryHandler(ILegacyLibrarySource legacyLibr
 {
     public Task<Result<int>> Handle(CountLegacyFilesQuery query, CancellationToken cancellationToken)
     {
-        Guard.Against.Null(query);
+        ArgumentNullException.ThrowIfNull(query);
         return Task.FromResult(legacyLibrarySource.CountFiles());
     }
 }
