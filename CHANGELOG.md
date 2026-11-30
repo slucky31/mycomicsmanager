@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [versionize](https://github.com/versionize/versionize) for commit guidelines.
 
+<a name="11.12.7"></a>
+## [11.12.7](https://www.github.com/slucky31/mycomicsmanager/releases/tag/v11.12.7) (2026-11-30)
+
+### 🐛 Bug Fixes
+
+* **deps:** update github/codeql-action action to v4.39.5 ([#1389](https://www.github.com/slucky31/mycomicsmanager/issues/1389)) ([b89b885](https://www.github.com/slucky31/mycomicsmanager/commit/b89b885dc75fae72e2d7a07d2d972938405839c3))
+
 <a name="11.12.6"></a>
 ## [11.12.6](https://www.github.com/slucky31/mycomicsmanager/releases/tag/v11.12.6) (2026-11-30)
 
