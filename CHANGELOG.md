@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [versionize](https://github.com/versionize/versionize) for commit guidelines.
 
+<a name="11.12.6"></a>
+## [11.12.6](https://www.github.com/slucky31/mycomicsmanager/releases/tag/v11.12.6) (2026-11-30)
+
+### 🐛 Bug Fixes
+
+* **deps:** update mcr.microsoft.com/dotnet/sdk:11.0.100-resolute docker digest to 2794448 ([#1388](https://www.github.com/slucky31/mycomicsmanager/issues/1388)) ([fd35a85](https://www.github.com/slucky31/mycomicsmanager/commit/fd35a85fd262c7f6954eca3a436c7a888d843468))
+
 <a name="11.12.5"></a>
 ## [11.12.5](https://www.github.com/slucky31/mycomicsmanager/releases/tag/v11.12.5) (2026-11-26)
 
