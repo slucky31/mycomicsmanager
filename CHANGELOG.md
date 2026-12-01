@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [versionize](https://github.com/versionize/versionize) for commit guidelines.
 
+<a name="11.12.9"></a>
+## [11.12.9](https://www.github.com/slucky31/mycomicsmanager/releases/tag/v11.12.9) (2026-12-01)
+
+### 🐛 Bug Fixes
+
+* **deps:** update nuget (autres) ([#1390](https://www.github.com/slucky31/mycomicsmanager/issues/1390)) ([d1b365d](https://www.github.com/slucky31/mycomicsmanager/commit/d1b365db761175fd907ec729b39a9f589603c012))
+
 <a name="11.12.8"></a>
 ## [11.12.8](https://www.github.com/slucky31/mycomicsmanager/releases/tag/v11.12.8) (2026-11-30)
 
