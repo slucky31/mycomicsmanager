@@ -237,6 +237,11 @@ jobs:
             type=semver,pattern={{version}},value=${{ needs.build.outputs.version }}
             type=semver,pattern={{major}}.{{minor}},value=${{ needs.build.outputs.version }}
             type=raw,value=latest
+      # The day changes the Dockerfile's APK_REFRESH build argument, so the cached apk upgrade layer is
+      # rebuilt once a day and picks up the Alpine fixes released since (Trivy fails on a stale layer).
+      - name: Day of the apk refresh
+        id: apk-refresh
+        run: echo "day=$(date -u +%F)" >> "$GITHUB_OUTPUT"
       - name: Build and push Docker image MyComicsManagerWeb
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
@@ -247,6 +252,7 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
+          build-args: APK_REFRESH=${{ steps.apk-refresh.outputs.day }}
           # Only the final image's layers (the apk add one is worth keeping): the build stage
           # changes with every commit, and its NuGet packages restore faster than they download
           # back from the cache.
