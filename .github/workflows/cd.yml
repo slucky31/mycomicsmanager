@@ -59,9 +59,10 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/.nuget/packages
-          key: ${{ runner.os }}-nuget-${{ hashFiles('**/*.csproj', '**/Directory.Packages.props') }}
-          restore-keys: |
-            ${{ runner.os }}-nuget-
+          # No restore-keys: starting from an older cache kept every outdated package version, and the
+          # cache grew to 2.5 GB (1.6 GB needed). A changed package list restores in full once instead.
+          # v2: leaves the bloated caches of the old key behind.
+          key: ${{ runner.os }}-nuget-v2-${{ hashFiles('**/*.csproj', '**/Directory.Packages.props') }}
       - name: Cache SonarCloud packages
         uses: actions/cache@v6
         with:

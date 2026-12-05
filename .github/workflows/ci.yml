@@ -9,7 +9,36 @@ concurrency:
   group: ci-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
+env:
+  SONAR_SCANNER_VERSION: 12.1.0
+
 jobs:
+  # Same build as `dotnet build -c Release -warnaserror` in local: any warning fails the PR. A job of
+  # its own, alongside the build job (~1 min 50 saved): the SonarScanner's analysis build there forces
+  # TreatWarningsAsErrors=false and adds the rules of the SonarCloud quality profile, left to its gate.
+  warnings:
+    name: Build (warnings as errors)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Setup .NET Core
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 11.0.x
+      # Restore only: the build job saves the cache under the same key.
+      - name: Restore NuGet packages cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.nuget/packages
+          key: ${{ runner.os }}-nuget-v2-${{ hashFiles('**/*.csproj', '**/Directory.Packages.props') }}
+      - name: Install dependencies
+        run: dotnet restore
+      - name: Build (warnings as errors)
+        run: dotnet build --configuration Release --no-restore -warnaserror
+
   build:
     name: Build, Test & Analyze
     runs-on: ubuntu-latest
@@ -48,27 +77,31 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/.nuget/packages
-          key: ${{ runner.os }}-nuget-${{ hashFiles('**/*.csproj', '**/Directory.Packages.props') }}
-          restore-keys: |
-            ${{ runner.os }}-nuget-
+          # No restore-keys: starting from an older cache kept every outdated package version, and the
+          # cache grew to 2.5 GB (1.6 GB needed). A changed package list restores in full once instead.
+          # v2: leaves the bloated caches of the old key behind.
+          key: ${{ runner.os }}-nuget-v2-${{ hashFiles('**/*.csproj', '**/Directory.Packages.props') }}
       - name: Cache SonarCloud packages
         uses: actions/cache@v6
         with:
           path: ~/.sonar/cache
           key: ${{ runner.os }}-sonar
           restore-keys: ${{ runner.os }}-sonar
+      # The scanner is pinned and its install cached (~13 s otherwise). Update SONAR_SCANNER_VERSION to upgrade.
+      - name: Cache SonarCloud scanner
+        id: sonar-scanner-cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.dotnet/tools
+          key: ${{ runner.os }}-sonarscanner-${{ env.SONAR_SCANNER_VERSION }}
       - name: Install SonarCloud scanner
-        run: dotnet tool install --global dotnet-sonarscanner
+        if: steps.sonar-scanner-cache.outputs.cache-hit != 'true'
+        run: dotnet tool install --global dotnet-sonarscanner --version "$SONAR_SCANNER_VERSION"
       - name: Install dependencies
         run: dotnet restore
       - name: Read project version
         id: version
         run: echo "version=$(grep -oP '(?<=<Version>)[^<]+' Directory.Build.props)" >> "$GITHUB_OUTPUT"
-      # Same build as `dotnet build -c Release -warnaserror` in local: any warning fails the build.
-      # It runs before the SonarScanner, whose analysis build forces TreatWarningsAsErrors=false
-      # and adds the rules of the SonarCloud quality profile, left to its quality gate.
-      - name: Build (warnings as errors)
-        run: dotnet build --configuration Release --no-restore -warnaserror
       # docker:S8431 (tag and digest together) is off for the Dockerfile: the tag tells Renovate
       # which version to update, the digest pins the image it rebuilds (#1357).
       - name: Begin SonarCloud analysis
