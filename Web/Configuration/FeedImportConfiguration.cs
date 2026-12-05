@@ -84,10 +84,6 @@ public static class FeedImportConfiguration
         {
             var debridLink = sp.GetRequiredService<IOptions<DebridLinkSettings>>().Value;
             client.BaseAddress = WithTrailingSlash(debridLink.BaseUrl);
-            if (!string.IsNullOrWhiteSpace(debridLink.ApiKey))
-            {
-                client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", debridLink.ApiKey);
-            }
             client.Timeout = TimeSpan.FromSeconds(60);
         })
             .AddHttpMessageHandler(sp =>
