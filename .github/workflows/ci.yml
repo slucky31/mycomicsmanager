@@ -9,8 +9,11 @@ concurrency:
   group: ci-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
+# Same versions and cache key as the CD: a PR only reads the caches saved on main (by the CD) and
+# its own, so a key of its own would miss on the first run of every PR.
 env:
   SONAR_SCANNER_VERSION: 12.1.0
+  VERSIONIZE_VERSION: 2.8.0
 
 jobs:
   # Same build as `dotnet build -c Release -warnaserror` in local: any warning fails the PR. A job of
@@ -87,16 +90,18 @@ jobs:
           path: ~/.sonar/cache
           key: ${{ runner.os }}-sonar
           restore-keys: ${{ runner.os }}-sonar
-      # The scanner is pinned and its install cached (~13 s otherwise). Update SONAR_SCANNER_VERSION to upgrade.
-      - name: Cache SonarCloud scanner
-        id: sonar-scanner-cache
+      # The scanner is pinned and its install cached (~13 s otherwise), with Versionize as in the CD.
+      - name: Cache .NET tools
+        id: dotnet-tools-cache
         uses: actions/cache@v6
         with:
           path: ~/.dotnet/tools
-          key: ${{ runner.os }}-sonarscanner-${{ env.SONAR_SCANNER_VERSION }}
-      - name: Install SonarCloud scanner
-        if: steps.sonar-scanner-cache.outputs.cache-hit != 'true'
-        run: dotnet tool install --global dotnet-sonarscanner --version "$SONAR_SCANNER_VERSION"
+          key: ${{ runner.os }}-dotnet-tools-sonarscanner-${{ env.SONAR_SCANNER_VERSION }}-versionize-${{ env.VERSIONIZE_VERSION }}
+      - name: Install SonarCloud scanner and Versionize
+        if: steps.dotnet-tools-cache.outputs.cache-hit != 'true'
+        run: |
+          dotnet tool install --global dotnet-sonarscanner --version "$SONAR_SCANNER_VERSION"
+          dotnet tool install --global Versionize --version "$VERSIONIZE_VERSION"
       - name: Install dependencies
         run: dotnet restore
       - name: Read project version
