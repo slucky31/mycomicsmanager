@@ -47,7 +47,10 @@ public class FeedImportService(
             return userIdResult.Error!;
         }
 
-        var query = new GetPagedFeedImportDecisionsQuery(userIdResult.Value, status, host, searchTerm, page, pageSize);
+        // The mirrors show the state of their host on Debrid-Link (none when it could not be read).
+        var overview = await GetHostStatesAsync(cancellationToken);
+        var hosts = await ResolveHostFilterAsync(userIdResult.Value, host, overview, cancellationToken);
+        var query = new GetPagedFeedImportDecisionsQuery(userIdResult.Value, status, hosts, searchTerm, page, pageSize);
         var result = await RunAsync(h => h.GetDecisions.Handle(query, cancellationToken));
         if (result.IsFailure)
         {
@@ -65,9 +68,6 @@ public class FeedImportService(
             importLibraryId = library?.Id;
         }
 
-        // The mirrors show the state of their host on Debrid-Link (none when it could not be read).
-        var hosts = await GetHostStatusOverviewAsync(cancellationToken);
-        var overview = hosts.IsSuccess ? hosts.Value! : HostStatusOverview.Empty;
         var items = decisions
             .Select(d => FeedImportDecisionViewModel.From(
                 d, decisionPage.MultiBookEntryIds.Contains(d.MinifluxEntryId), importLibraryId, timeProvider, host => overview.FindByDomain(host)?.IsUp))
@@ -192,7 +192,9 @@ public class FeedImportService(
             return userIdResult.Error!;
         }
 
-        var counts = await decisionReadService.CountPerStatusAsync(userIdResult.Value, FeedImportHostFilter.Normalize(host), cancellationToken);
+        var overview = await GetHostStatesAsync(cancellationToken);
+        var hosts = await ResolveHostFilterAsync(userIdResult.Value, host, overview, cancellationToken);
+        var counts = await decisionReadService.CountPerStatusAsync(userIdResult.Value, hosts, cancellationToken);
         return FeedImportStatusCounts.From(counts);
     }
 
@@ -204,9 +206,31 @@ public class FeedImportService(
             return userIdResult.Error!;
         }
 
-        var counts = await decisionReadService.CountPerHostAsync(userIdResult.Value, status, cancellationToken);
+        // The domains of a Debrid-Link host are grouped under its name: one "katfile" line for katfile.com, katfile.biz...
+        var overview = await GetHostStatesAsync(cancellationToken);
+        var counts = await decisionReadService.CountPerHostAsync(userIdResult.Value, status, overview.GroupOf, cancellationToken);
+        return FeedImportHostOptions.From(counts, overview);
+    }
+
+    private async Task<HostStatusOverview> GetHostStatesAsync(CancellationToken cancellationToken)
+    {
         var hosts = await GetHostStatusOverviewAsync(cancellationToken);
-        return FeedImportHostOptions.From(counts, hosts.IsSuccess ? hosts.Value! : HostStatusOverview.Empty);
+        return hosts.IsSuccess ? hosts.Value! : HostStatusOverview.Empty;
+    }
+
+    // The host filter as the hosts of the links: a Debrid-Link host ("katfile") stands for the domains of the links
+    // grouped under it, a domain or FeedImportConstants.NoHost for itself.
+    private async Task<IReadOnlyList<string>?> ResolveHostFilterAsync(Guid userId, string? host, HostStatusOverview overview, CancellationToken cancellationToken)
+    {
+        var normalized = FeedImportHostFilter.Normalize(host);
+        if (normalized is null || overview.FindByName(normalized) is not { } row)
+        {
+            return normalized is null ? null : [normalized];
+        }
+
+        var linkHosts = await decisionReadService.CountPerHostAsync(userId, null, cancellationToken: cancellationToken);
+        var grouped = linkHosts.Hosts.Select(h => h.Host).Where(h => overview.GroupOf(h) == row.Name).ToList();
+        return grouped.Count > 0 ? grouped : row.Domains;
     }
 
     public async Task<int> CountRetryableAsync(CancellationToken cancellationToken = default)

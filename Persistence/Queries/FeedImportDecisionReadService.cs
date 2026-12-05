@@ -11,7 +11,7 @@ public class FeedImportDecisionReadService(ApplicationDbContext context) : IFeed
     public async Task<IPagedList<FeedImportDecision>> GetPagedAsync(
         Guid userId,
         FeedImportDecisionStatus? status,
-        string? host,
+        IReadOnlyList<string>? hosts,
         string? searchTerm,
         int page,
         int pageSize,
@@ -23,7 +23,7 @@ public class FeedImportDecisionReadService(ApplicationDbContext context) : IFeed
             .AsSplitQuery()
             .Where(d => d.UserId == userId);
 
-        query = OnHost(query, host);
+        query = OnHosts(query, hosts);
         if (status.HasValue)
         {
             query = query.Where(d => d.Status == status.Value);
@@ -77,13 +77,17 @@ public class FeedImportDecisionReadService(ApplicationDbContext context) : IFeed
             .AsNoTracking()
             .CountAsync(d => d.UserId == userId && d.DownloadedAt >= since, cancellationToken);
 
-    public async Task<IReadOnlyDictionary<FeedImportDecisionStatus, int>> CountPerStatusAsync(Guid userId, string? host, CancellationToken cancellationToken = default)
-        => await OnHost(context.FeedImportDecisions.AsNoTracking().Where(d => d.UserId == userId), host)
+    public async Task<IReadOnlyDictionary<FeedImportDecisionStatus, int>> CountPerStatusAsync(Guid userId, IReadOnlyList<string>? hosts, CancellationToken cancellationToken = default)
+        => await OnHosts(context.FeedImportDecisions.AsNoTracking().Where(d => d.UserId == userId), hosts)
             .GroupBy(d => d.Status)
             .Select(g => new { Status = g.Key, Count = g.Count() })
             .ToDictionaryAsync(g => g.Status, g => g.Count, cancellationToken);
 
-    public async Task<FeedImportHostCounts> CountPerHostAsync(Guid userId, FeedImportDecisionStatus? status, CancellationToken cancellationToken = default)
+    public async Task<FeedImportHostCounts> CountPerHostAsync(
+        Guid userId,
+        FeedImportDecisionStatus? status,
+        Func<string, string>? groupOf = null,
+        CancellationToken cancellationToken = default)
     {
         var decisions = context.FeedImportDecisions.AsNoTracking().Where(d => d.UserId == userId);
         if (status.HasValue)
@@ -91,22 +95,27 @@ public class FeedImportDecisionReadService(ApplicationDbContext context) : IFeed
             decisions = decisions.Where(d => d.Status == status.Value);
         }
 
-        var hosts = await decisions
-            .SelectMany(d => d.Hosts)
-            .GroupBy(h => h)
-            .Select(g => new FeedImportHostCount(g.Key, g.Count()))
+        // Grouped in memory: a decision counts once under each key, even with several hosts of the same group.
+        var hostsOfDecisions = await decisions
+            .Where(d => d.Hosts.Count > 0)
+            .Select(d => d.Hosts)
             .ToListAsync(cancellationToken);
+        var keyOf = groupOf ?? (h => h);
+        var hosts = hostsOfDecisions
+            .SelectMany(h => h.Select(keyOf).Distinct(StringComparer.Ordinal))
+            .GroupBy(k => k, StringComparer.Ordinal)
+            .Select(g => new FeedImportHostCount(g.Key, g.Count()));
         var noHost = await decisions.CountAsync(d => d.Hosts.Count == 0, cancellationToken);
         var all = await decisions.CountAsync(cancellationToken);
 
         return new FeedImportHostCounts(all, [.. hosts.OrderByDescending(h => h.Count).ThenBy(h => h.Host, StringComparer.Ordinal)], noHost);
     }
 
-    // A host of the links, or the decisions without link (FeedImportConstants.NoHost); all of them without a host.
-    private static IQueryable<FeedImportDecision> OnHost(IQueryable<FeedImportDecision> query, string? host) => host switch
+    // A link on any of the hosts, or the decisions without link ([FeedImportConstants.NoHost]); all of them without hosts.
+    private static IQueryable<FeedImportDecision> OnHosts(IQueryable<FeedImportDecision> query, IReadOnlyList<string>? hosts) => hosts switch
     {
-        null => query,
-        FeedImportConstants.NoHost => query.Where(d => d.Hosts.Count == 0),
-        _ => query.Where(d => d.Hosts.Contains(host)),
+        null or [] => query,
+        [FeedImportConstants.NoHost] => query.Where(d => d.Hosts.Count == 0),
+        _ => query.Where(d => d.Hosts.Any(h => hosts.Contains(h))),
     };
 }

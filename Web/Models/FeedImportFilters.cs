@@ -57,7 +57,7 @@ public sealed record FeedImportHostOptions(IReadOnlyList<FeedImportHostOption> O
         ArgumentNullException.ThrowIfNull(counts);
 
         List<FeedImportHostOption> options = [Option(null, counts.All)];
-        options.AddRange(counts.Hosts.Select(h => WithState(Option(h.Host, h.Count), hostStates?.FindByDomain(h.Host))));
+        options.AddRange(counts.Hosts.Select(h => WithState(Option(h.Host, h.Count), hostStates?.FindByName(h.Host) ?? hostStates?.FindByDomain(h.Host))));
         if (counts.NoHost > 0)
         {
             options.Add(Option(FeedImportConstants.NoHost, counts.NoHost));

@@ -6,8 +6,9 @@ namespace Application.FeedImports.List;
 public record GetPagedFeedImportDecisionsQuery(
     Guid UserId,
     FeedImportDecisionStatus? Status,
-    // A host of the links, FeedImportConstants.NoHost for the decisions without link, null for all.
-    string? Host,
+    // The hosts of the links (a decision on any of them), [FeedImportConstants.NoHost] for the decisions without link,
+    // null for all.
+    IReadOnlyList<string>? Hosts,
     string? SearchTerm,
     int Page,
     int PageSize) : IQuery<FeedImportDecisionPage>;

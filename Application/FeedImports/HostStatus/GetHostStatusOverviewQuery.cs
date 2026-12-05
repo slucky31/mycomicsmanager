@@ -14,6 +14,14 @@ public sealed record HostStatusOverview(IReadOnlyList<HostStatusRow> Hosts, IRea
     // The row of the host serving this domain (a host of a decision, e.g. "ddl.to"), or null when Debrid-Link does not list it.
     public HostStatusRow? FindByDomain(string domain) =>
         Hosts.FirstOrDefault(h => Domain.Extensions.HostExtension.IsSameOrSubdomainOf(domain, h.Domains));
+
+    // The row of a Debrid-Link host by its name ("katfile"), or null.
+    public HostStatusRow? FindByName(string name) =>
+        Hosts.FirstOrDefault(h => string.Equals(h.Name, name, StringComparison.Ordinal));
+
+    // The key a domain of a link is grouped under in the host filter: the name of its Debrid-Link host ("katfile" for
+    // katfile.com and katfile.biz), the domain itself when Debrid-Link does not list it.
+    public string GroupOf(string domain) => FindByDomain(domain)?.Name ?? domain;
 }
 
 // Since: date of the latest recorded change (null when not recorded yet); IsFirstReading: that date is only when MCM

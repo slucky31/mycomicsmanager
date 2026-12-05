@@ -8,7 +8,7 @@ public interface IFeedImportDecisionReadService
     Task<IPagedList<FeedImportDecision>> GetPagedAsync(
         Guid userId,
         FeedImportDecisionStatus? status,
-        string? host,
+        IReadOnlyList<string>? hosts,
         string? searchTerm,
         int page,
         int pageSize,
@@ -26,9 +26,14 @@ public interface IFeedImportDecisionReadService
     // was deleted from the Feeds page since.
     Task<int> CountDownloadedAfterAutoRetryAsync(Guid userId, DateTime since, CancellationToken cancellationToken = default);
 
-    // The number of decisions of the user in each status, on a host when one is given; a status without decision is left out.
-    Task<IReadOnlyDictionary<FeedImportDecisionStatus, int>> CountPerStatusAsync(Guid userId, string? host, CancellationToken cancellationToken = default);
+    // The number of decisions of the user in each status, on any of the hosts when given; a status without decision is left out.
+    Task<IReadOnlyDictionary<FeedImportDecisionStatus, int>> CountPerStatusAsync(Guid userId, IReadOnlyList<string>? hosts, CancellationToken cancellationToken = default);
 
-    // The number of decisions of the user on each host, in a status when one is given.
-    Task<FeedImportHostCounts> CountPerHostAsync(Guid userId, FeedImportDecisionStatus? status, CancellationToken cancellationToken = default);
+    // The number of decisions of the user on each host, in a status when one is given. groupOf: the key a host is
+    // counted under (the Debrid-Link host of a domain, so katfile.com and katfile.biz count once), the host itself when null.
+    Task<FeedImportHostCounts> CountPerHostAsync(
+        Guid userId,
+        FeedImportDecisionStatus? status,
+        Func<string, string>? groupOf = null,
+        CancellationToken cancellationToken = default);
 }
