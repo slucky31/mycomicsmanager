@@ -32,8 +32,12 @@ RUN --mount=type=cache,id=nuget,target=/root/.nuget/packages \
 FROM mcr.microsoft.com/dotnet/aspnet:11.0.0-alpine3.24-extra@sha256:cd3d2caabadeef985cafe1cedd48f80357c2c72887ac3e74d48a1e70011277c9
 
 # apk upgrade applies the Alpine security fixes released since the base image was built (#1357).
+# APK_REFRESH (the day, given by the CI) makes the layer change daily: otherwise it comes back from the
+# build cache and misses the fixes released since it was cached.
 # tesseract-ocr reads the ISBN printed on the pages of the imported books.
-RUN apk upgrade --no-cache \
+ARG APK_REFRESH=none
+RUN echo "apk refresh: ${APK_REFRESH}" \
+    && apk upgrade --no-cache \
     && apk add --no-cache tesseract-ocr tesseract-ocr-data-eng
 
 EXPOSE 8080
