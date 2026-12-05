@@ -14,6 +14,11 @@ concurrency:
   group: ${{ startsWith(github.event.head_commit.message, 'chore(release):') && format('cd-release-commit-{0}', github.sha) || 'cd-main' }}
   cancel-in-progress: false
 
+# The .NET tools are pinned and their install cached (~15 s otherwise). Update the versions here to upgrade.
+env:
+  SONAR_SCANNER_VERSION: 12.1.0
+  VERSIONIZE_VERSION: 2.8.0
+
 jobs:
   build:
     name: Build, Test & Analyze
@@ -69,10 +74,17 @@ jobs:
           path: ~/.sonar/cache
           key: ${{ runner.os }}-sonar
           restore-keys: ${{ runner.os }}-sonar
-      - name: Install SonarCloud scanner
-        run: dotnet tool install --global dotnet-sonarscanner
-      - name: Install Versionize
-        run: dotnet tool install --global Versionize
+      - name: Cache .NET tools
+        id: dotnet-tools-cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.dotnet/tools
+          key: ${{ runner.os }}-dotnet-tools-sonarscanner-${{ env.SONAR_SCANNER_VERSION }}-versionize-${{ env.VERSIONIZE_VERSION }}
+      - name: Install SonarCloud scanner and Versionize
+        if: steps.dotnet-tools-cache.outputs.cache-hit != 'true'
+        run: |
+          dotnet tool install --global dotnet-sonarscanner --version "$SONAR_SCANNER_VERSION"
+          dotnet tool install --global Versionize --version "$VERSIONIZE_VERSION"
       - name: Install dependencies
         run: dotnet restore
       - name: Compute next version
@@ -91,11 +103,8 @@ jobs:
             echo "released=false" >> "$GITHUB_OUTPUT"
             echo "version=$(grep -oP '(?<=<Version>)[^<]+' Directory.Build.props)" >> "$GITHUB_OUTPUT"
           fi
-      # Same build as `dotnet build -c Release -warnaserror` in local: any warning fails the build.
-      # It runs before the SonarScanner, whose analysis build forces TreatWarningsAsErrors=false
-      # and adds the rules of the SonarCloud quality profile, left to its quality gate.
-      - name: Build (warnings as errors)
-        run: dotnet build --configuration Release --no-restore -warnaserror
+      # No -warnaserror build here: "Build (warnings as errors)" is a required check of the PRs,
+      # so nothing reaches main without it (~1 min 50 saved).
       # docker:S8431 (tag and digest together) is off for the Dockerfile: the tag tells Renovate
       # which version to update, the digest pins the image it rebuilds (#1357).
       - name: Begin SonarCloud analysis
