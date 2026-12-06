@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [versionize](https://github.com/versionize/versionize) for commit guidelines.
 
+<a name="11.15.0"></a>
+## [11.15.0](https://www.github.com/slucky31/mycomicsmanager/releases/tag/v11.15.0) (2026-12-06)
+
+### ✨ Features
+
+* **hosts:** check the Debrid-Link host states at once from /admin/hosts ([#1406](https://www.github.com/slucky31/mycomicsmanager/issues/1406)) ([685e122](https://www.github.com/slucky31/mycomicsmanager/commit/685e1223440ba60e81290b0e7be425e77f34332f))
+
 <a name="11.14.1"></a>
 ## [11.14.1](https://www.github.com/slucky31/mycomicsmanager/releases/tag/v11.14.1) (2026-12-06)
 
