@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [versionize](https://github.com/versionize/versionize) for commit guidelines.
 
+<a name="11.17.0"></a>
+## [11.17.0](https://www.github.com/slucky31/mycomicsmanager/releases/tag/v11.17.0) (2026-12-06)
+
+### ✨ Features
+
+* **feeds:** keep the links of a file on hosts MCM cannot download from ([#1411](https://www.github.com/slucky31/mycomicsmanager/issues/1411)) ([1f80af8](https://www.github.com/slucky31/mycomicsmanager/commit/1f80af8001edc22b2272ae3694e6091a6efc9ba6))
+
 <a name="11.16.1"></a>
 ## [11.16.1](https://www.github.com/slucky31/mycomicsmanager/releases/tag/v11.16.1) (2026-12-06)
 
