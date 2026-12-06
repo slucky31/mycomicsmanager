@@ -193,16 +193,19 @@ public class FeedImportDecisionReadServiceTests(IntegrationTestWebAppFactory fac
         await SeedWithHostsAsync(userId);
 
         // Act
-        var onRapidgator = await FeedImportDecisionReadService.GetPagedAsync(userId, null, "rapidgator.net", null, 1, 10, TestContext.Current.CancellationToken);
-        var withoutLink = await FeedImportDecisionReadService.GetPagedAsync(userId, null, FeedImportConstants.NoHost, null, 1, 10, TestContext.Current.CancellationToken);
+        var onRapidgator = await FeedImportDecisionReadService.GetPagedAsync(userId, null, ["rapidgator.net"], null, 1, 10, TestContext.Current.CancellationToken);
+        var withoutLink = await FeedImportDecisionReadService.GetPagedAsync(userId, null, [FeedImportConstants.NoHost], null, 1, 10, TestContext.Current.CancellationToken);
         var failedOnTurbobit = await FeedImportDecisionReadService.GetPagedAsync(
-            userId, FeedImportDecisionStatus.Failed, "turbobit.net", null, 1, 10, TestContext.Current.CancellationToken);
+            userId, FeedImportDecisionStatus.Failed, ["turbobit.net"], null, 1, 10, TestContext.Current.CancellationToken);
+        var onEither = await FeedImportDecisionReadService.GetPagedAsync(
+            userId, null, ["rapidgator.net", "turbobit.net"], null, 1, 10, TestContext.Current.CancellationToken);
 
         // Assert
         onRapidgator.Items!.Select(d => d.EntryTitle).Should().Equal("A");
         onRapidgator.Items!.First().Hosts.Should().Equal("1fichier.com", "rapidgator.net");
         withoutLink.Items!.Select(d => d.EntryTitle).Should().Equal("C");
         failedOnTurbobit.Items!.Select(d => d.EntryTitle).Should().Equal("B");
+        onEither.Items!.Select(d => d.EntryTitle).Should().BeEquivalentTo("A", "B");
     }
 
     [Fact]
@@ -213,8 +216,11 @@ public class FeedImportDecisionReadServiceTests(IntegrationTestWebAppFactory fac
         await SeedWithHostsAsync(userId);
 
         // Act
-        var all = await FeedImportDecisionReadService.CountPerHostAsync(userId, null, TestContext.Current.CancellationToken);
-        var failed = await FeedImportDecisionReadService.CountPerHostAsync(userId, FeedImportDecisionStatus.Failed, TestContext.Current.CancellationToken);
+        var all = await FeedImportDecisionReadService.CountPerHostAsync(userId, null, cancellationToken: TestContext.Current.CancellationToken);
+        var failed = await FeedImportDecisionReadService.CountPerHostAsync(userId, FeedImportDecisionStatus.Failed, cancellationToken: TestContext.Current.CancellationToken);
+        // 1fichier.com and rapidgator.net of the same decision grouped under one key: counted once.
+        var grouped = await FeedImportDecisionReadService.CountPerHostAsync(
+            userId, null, h => h == "turbobit.net" ? h : "group", TestContext.Current.CancellationToken);
 
         // Assert
         all.All.Should().Be(3);
@@ -223,6 +229,7 @@ public class FeedImportDecisionReadServiceTests(IntegrationTestWebAppFactory fac
         failed.All.Should().Be(1);
         failed.NoHost.Should().Be(0);
         failed.Hosts.Select(h => (h.Host, h.Count)).Should().Equal(("turbobit.net", 1));
+        grouped.Hosts.Select(h => (h.Host, h.Count)).Should().Equal(("group", 1), ("turbobit.net", 1));
     }
 
     [Fact]
@@ -233,8 +240,8 @@ public class FeedImportDecisionReadServiceTests(IntegrationTestWebAppFactory fac
         await SeedWithHostsAsync(userId);
 
         // Act
-        var onTurbobit = await FeedImportDecisionReadService.CountPerStatusAsync(userId, "turbobit.net", TestContext.Current.CancellationToken);
-        var withoutLink = await FeedImportDecisionReadService.CountPerStatusAsync(userId, FeedImportConstants.NoHost, TestContext.Current.CancellationToken);
+        var onTurbobit = await FeedImportDecisionReadService.CountPerStatusAsync(userId, ["turbobit.net"], TestContext.Current.CancellationToken);
+        var withoutLink = await FeedImportDecisionReadService.CountPerStatusAsync(userId, [FeedImportConstants.NoHost], TestContext.Current.CancellationToken);
 
         // Assert
         onTurbobit.Should().BeEquivalentTo(new Dictionary<FeedImportDecisionStatus, int> { [FeedImportDecisionStatus.Failed] = 1 });

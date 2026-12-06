@@ -30,6 +30,7 @@ namespace Web.Tests.Services;
 public sealed class FeedImportServiceTests : IDisposable
 {
     private static readonly Guid s_userId = Guid.CreateVersion7();
+    private static readonly string[] s_oneHost = ["1fichier.com"];
 
     private readonly IQueryHandler<GetPagedFeedImportDecisionsQuery, FeedImportDecisionPage> _handler;
     private readonly ICommandHandler<ResolveFeedImportArbitrationCommand> _resolveHandler;
@@ -325,7 +326,7 @@ public sealed class FeedImportServiceTests : IDisposable
     [Fact]
     public async Task GetStatusCountsAsync_Should_CountTheDecisionsOfTheCurrentUser()
     {
-        _decisionReadService.CountPerStatusAsync(s_userId, "1fichier.com", Arg.Any<CancellationToken>()).Returns(new Dictionary<FeedImportDecisionStatus, int>
+        _decisionReadService.CountPerStatusAsync(s_userId, Arg.Is<IReadOnlyList<string>?>(h => h!.SequenceEqual(s_oneHost)), Arg.Any<CancellationToken>()).Returns(new Dictionary<FeedImportDecisionStatus, int>
         {
             [FeedImportDecisionStatus.Failed] = 2,
             [FeedImportDecisionStatus.Downloaded] = 1,
@@ -344,13 +345,45 @@ public sealed class FeedImportServiceTests : IDisposable
         var result = await _service.GetStatusCountsAsync(null, TestContext.Current.CancellationToken);
 
         result.Error.Should().Be(UsersError.NotFound);
-        await _decisionReadService.DidNotReceive().CountPerStatusAsync(Arg.Any<Guid>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
+        await _decisionReadService.DidNotReceive().CountPerStatusAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<string>?>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task GetStatusCountsAsync_Should_FilterOnTheLinkHostsOfADebridLinkHost_WhenItsNameIsChosen()
+    {
+        _hostOverviewHandler.Handle(Arg.Any<GetHostStatusOverviewQuery>(), Arg.Any<CancellationToken>())
+            .Returns(new HostStatusOverview([new HostStatusRow("katfile", true, ["katfile.com", "katfile.biz"], null, false, 0)], [], true));
+        _decisionReadService.CountPerHostAsync(s_userId, null, null, Arg.Any<CancellationToken>())
+            .Returns(new FeedImportHostCounts(4, [new("katfile.com", 2), new("1fichier.com", 1), new("www.katfile.biz", 1)], 0));
+        IReadOnlyList<string>? filtered = null;
+        _decisionReadService.CountPerStatusAsync(s_userId, Arg.Do<IReadOnlyList<string>?>(h => filtered = h), Arg.Any<CancellationToken>())
+            .Returns(new Dictionary<FeedImportDecisionStatus, int>());
+
+        await _service.GetStatusCountsAsync("katfile", TestContext.Current.CancellationToken);
+
+        filtered.Should().Equal("katfile.com", "www.katfile.biz");
+    }
+
+    [Fact]
+    public async Task GetStatusCountsAsync_Should_FilterOnTheDomainsOfTheDebridLinkHost_WhenNoLinkUsesThem()
+    {
+        _hostOverviewHandler.Handle(Arg.Any<GetHostStatusOverviewQuery>(), Arg.Any<CancellationToken>())
+            .Returns(new HostStatusOverview([new HostStatusRow("katfile", true, ["katfile.com", "katfile.biz"], null, false, 0)], [], true));
+        _decisionReadService.CountPerHostAsync(s_userId, null, null, Arg.Any<CancellationToken>())
+            .Returns(new FeedImportHostCounts(1, [new("1fichier.com", 1)], 0));
+        IReadOnlyList<string>? filtered = null;
+        _decisionReadService.CountPerStatusAsync(s_userId, Arg.Do<IReadOnlyList<string>?>(h => filtered = h), Arg.Any<CancellationToken>())
+            .Returns(new Dictionary<FeedImportDecisionStatus, int>());
+
+        await _service.GetStatusCountsAsync("katfile", TestContext.Current.CancellationToken);
+
+        filtered.Should().Equal("katfile.com", "katfile.biz");
     }
 
     [Fact]
     public async Task GetHostOptionsAsync_Should_CountTheDecisionsOfEachHost_InTheStatusChosen()
     {
-        _decisionReadService.CountPerHostAsync(s_userId, FeedImportDecisionStatus.Failed, Arg.Any<CancellationToken>())
+        _decisionReadService.CountPerHostAsync(s_userId, FeedImportDecisionStatus.Failed, Arg.Any<Func<string, string>?>(), Arg.Any<CancellationToken>())
             .Returns(new FeedImportHostCounts(5, [new FeedImportHostCount("1fichier.com", 3)], 2));
 
         var result = await _service.GetHostOptionsAsync(FeedImportDecisionStatus.Failed, TestContext.Current.CancellationToken);
@@ -366,7 +399,7 @@ public sealed class FeedImportServiceTests : IDisposable
         var result = await _service.GetHostOptionsAsync(null, TestContext.Current.CancellationToken);
 
         result.Error.Should().Be(UsersError.NotFound);
-        await _decisionReadService.DidNotReceiveWithAnyArgs().CountPerHostAsync(default, default, TestContext.Current.CancellationToken);
+        await _decisionReadService.DidNotReceiveWithAnyArgs().CountPerHostAsync(default, default, default, TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -381,17 +414,22 @@ public sealed class FeedImportServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task GetHostOptionsAsync_Should_AddTheStateOfEachHost_WhenDebridLinkKnowsIt()
+    public async Task GetHostOptionsAsync_Should_GroupTheDomainsOfADebridLinkHost_WithItsState()
     {
-        _decisionReadService.CountPerHostAsync(s_userId, null, Arg.Any<CancellationToken>())
-            .Returns(new FeedImportHostCounts(3, [new FeedImportHostCount("ddl.to", 3)], 0));
+        Func<string, string>? groupOf = null;
+        _decisionReadService.CountPerHostAsync(s_userId, null, Arg.Do<Func<string, string>?>(g => groupOf = g), Arg.Any<CancellationToken>())
+            .Returns(new FeedImportHostCounts(4, [new FeedImportHostCount("ddl", 3), new FeedImportHostCount("other.net", 1)], 0));
         _hostOverviewHandler.Handle(Arg.Any<GetHostStatusOverviewQuery>(), Arg.Any<CancellationToken>())
-            .Returns(new HostStatusOverview([new HostStatusRow("ddl", false, ["ddl.to"], null, false, 0)], [], true));
+            .Returns(new HostStatusOverview([new HostStatusRow("ddl", false, ["ddl.to", "ddownload.com"], null, false, 0)], [], true));
 
         var result = await _service.GetHostOptionsAsync(null, TestContext.Current.CancellationToken);
 
-        result.Value!.Options[1].IsUp.Should().BeFalse();
+        groupOf!("www.ddownload.com").Should().Be("ddl");
+        groupOf("other.net").Should().Be("other.net");
+        result.Value!.Options.Select(o => o.Label).Should().Equal("All hosts · 4", "ddl · 3", "other.net · 1");
+        result.Value.Options[1].IsUp.Should().BeFalse();
         result.Value.Options[1].StateDisplay.Should().Be("Down");
+        result.Value.Options[2].IsUp.Should().BeNull();
     }
 
     [Fact]
