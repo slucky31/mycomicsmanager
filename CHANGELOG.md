@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [versionize](https://github.com/versionize/versionize) for commit guidelines.
 
+<a name="11.12.11"></a>
+## [11.12.11](https://www.github.com/slucky31/mycomicsmanager/releases/tag/v11.12.11) (2026-12-06)
+
+### 🐛 Bug Fixes
+
+* **ci:** run the warnings-as-errors build alongside and slim the caches ([#1401](https://www.github.com/slucky31/mycomicsmanager/issues/1401)) ([9742463](https://www.github.com/slucky31/mycomicsmanager/commit/97424637d0c76b478198f6a98bac4c5d6a682ea1))
+
 <a name="11.12.10"></a>
 ## [11.12.10](https://www.github.com/slucky31/mycomicsmanager/releases/tag/v11.12.10) (2026-12-05)
 
