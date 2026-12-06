@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [versionize](https://github.com/versionize/versionize) for commit guidelines.
 
+<a name="11.12.12"></a>
+## [11.12.12](https://www.github.com/slucky31/mycomicsmanager/releases/tag/v11.12.12) (2026-12-06)
+
+### 🐛 Bug Fixes
+
+* **feeds:** read the Debrid-Link host status without the API key ([#1395](https://www.github.com/slucky31/mycomicsmanager/issues/1395)) ([6ed3308](https://www.github.com/slucky31/mycomicsmanager/commit/6ed330852d878fb6662ef4eebe94f846b52dac2d))
+
 <a name="11.12.11"></a>
 ## [11.12.11](https://www.github.com/slucky31/mycomicsmanager/releases/tag/v11.12.11) (2026-12-06)
 
