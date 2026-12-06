@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [versionize](https://github.com/versionize/versionize) for commit guidelines.
 
+<a name="11.16.0"></a>
+## [11.16.0](https://www.github.com/slucky31/mycomicsmanager/releases/tag/v11.16.0) (2026-12-06)
+
+### ✨ Features
+
+* **feeds:** copy the link of a file to the clipboard ([#1407](https://www.github.com/slucky31/mycomicsmanager/issues/1407)) ([f55565f](https://www.github.com/slucky31/mycomicsmanager/commit/f55565f075175c946a76e8ee2f74818cde5dbdcf))
+
 <a name="11.15.0"></a>
 ## [11.15.0](https://www.github.com/slucky31/mycomicsmanager/releases/tag/v11.15.0) (2026-12-06)
 
