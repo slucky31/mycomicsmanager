@@ -1,8 +1,10 @@
 using System.Net;
 using System.Text;
+using Application.FeedImports;
 using AwesomeAssertions;
 using Domain.FeedImports;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using Web.Infrastructure;
 using Xunit;
 
@@ -13,11 +15,12 @@ public sealed class DebridLinkClientTests
     private static readonly Uri s_baseAddress = new("https://debrid-link.com/api/v2/");
 
     private static (DebridLinkClient Client, RecordingHandler Handler, HttpClient HttpClient) Build(
-        Func<HttpRequestMessage, HttpResponseMessage> responder)
+        Func<HttpRequestMessage, HttpResponseMessage> responder, string apiKey = "secret")
     {
         var handler = new RecordingHandler(responder);
         var httpClient = new HttpClient(handler) { BaseAddress = s_baseAddress };
-        return (new DebridLinkClient(httpClient, new DebridLinkHostCache(TimeProvider.System), NullLogger<DebridLinkClient>.Instance), handler, httpClient);
+        var settings = Options.Create(new DebridLinkSettings { ApiKey = apiKey });
+        return (new DebridLinkClient(httpClient, new DebridLinkHostCache(TimeProvider.System), settings, NullLogger<DebridLinkClient>.Instance), handler, httpClient);
     }
 
     private static HttpResponseMessage Json(string json, HttpStatusCode status = HttpStatusCode.OK) =>
@@ -33,6 +36,18 @@ public sealed class DebridLinkClientTests
 
         result.IsSuccess.Should().BeTrue();
         handler.Requests.Should().ContainSingle().Which.Should().Be("GET /api/v2/account/infos");
+        handler.Authorizations.Should().ContainSingle().Which.Should().Be("Bearer secret");
+    }
+
+    [Fact]
+    public async Task CheckAccountAsync_Should_SendNoKey_WhenNoneIsConfigured()
+    {
+        var (client, handler, httpClient) = Build(_ => Json("""{"success":false,"error":"badToken"}""", HttpStatusCode.Unauthorized), apiKey: "");
+        using var _ = httpClient;
+
+        await client.CheckAccountAsync(TestContext.Current.CancellationToken);
+
+        handler.Authorizations.Should().ContainSingle().Which.Should().Be("-");
     }
 
     [Fact]
@@ -134,7 +149,7 @@ public sealed class DebridLinkClientTests
     }
 
     [Fact]
-    public async Task GetHostsAsync_Should_ReadTheStatusPage_AndCacheIt()
+    public async Task GetHostsAsync_Should_ReadTheStatusPageWithoutTheKey_AndCacheIt()
     {
         var (client, handler, httpClient) = Build(_ => Json("""
             {"success":true,"value":[
@@ -142,6 +157,7 @@ public sealed class DebridLinkClientTests
               {"name":"ddl","type":"host","status":0,"domains":["ddl.to",""]},
               {"name":"broken","status":"x","domains":["a.b"]},
               {"name":"nodomain","status":1,"domains":[]},
+              {"name":"vimeo","type":"stream","status":1,"domains":["vimeo.com"]},
               "garbage"
             ]}
             """));
@@ -157,6 +173,7 @@ public sealed class DebridLinkClientTests
         ]);
         second.Value.Should().BeSameAs(first.Value);
         handler.Requests.Should().ContainSingle().Which.Should().Be("GET /api/v2/downloader/hosts");
+        handler.Authorizations.Should().ContainSingle().Which.Should().Be("-");
     }
 
     [Fact]
@@ -203,9 +220,13 @@ public sealed class DebridLinkClientTests
 
         public List<string> Bodies { get; } = [];
 
+        // The Authorization header of each request, "-" when absent.
+        public List<string> Authorizations { get; } = [];
+
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             Requests.Add($"{request.Method} {request.RequestUri!.PathAndQuery}");
+            Authorizations.Add(request.Headers.Authorization?.ToString() ?? "-");
             if (request.Content is not null)
             {
                 Bodies.Add(await request.Content.ReadAsStringAsync(cancellationToken));

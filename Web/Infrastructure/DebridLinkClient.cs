@@ -1,12 +1,20 @@
+using System.Net.Http.Headers;
 using System.Text.Json;
 using Application.FeedImports;
 using Domain.FeedImports;
 using Domain.Primitives;
+using Microsoft.Extensions.Options;
 
 namespace Web.Infrastructure;
 
 // Debrid-Link API v2 (https://debrid-link.com/api_doc/v2): every answer is {"success": bool, "value" | "error"}.
-internal sealed class DebridLinkClient(HttpClient httpClient, DebridLinkHostCache hostCache, ILogger<DebridLinkClient> logger) : IDebridLinkClient
+// The API key is sent with each call except the status page: with a key, Debrid-Link answers another list whose states
+// differ from its public status page (katfile down there while up on the page).
+internal sealed class DebridLinkClient(
+    HttpClient httpClient,
+    DebridLinkHostCache hostCache,
+    IOptions<DebridLinkSettings> settings,
+    ILogger<DebridLinkClient> logger) : IDebridLinkClient
 {
     private static readonly Uri s_domainsUri = new("downloader/domains", UriKind.Relative);
     private static readonly Uri s_addUri = new("downloader/add", UriKind.Relative);
@@ -15,7 +23,7 @@ internal sealed class DebridLinkClient(HttpClient httpClient, DebridLinkHostCach
 
     public async Task<Result<IReadOnlyList<string>>> GetSupportedDomainsAsync(CancellationToken cancellationToken = default)
     {
-        var value = await SendAsync(() => httpClient.GetAsync(s_domainsUri, cancellationToken), cancellationToken);
+        var value = await SendAsync(() => new HttpRequestMessage(HttpMethod.Get, s_domainsUri), cancellationToken);
         if (value.IsFailure)
         {
             return value.Error!;
@@ -34,7 +42,8 @@ internal sealed class DebridLinkClient(HttpClient httpClient, DebridLinkHostCach
         return Result.Success<IReadOnlyList<string>>(domains);
     }
 
-    // Status page: {"name": "ddl", "type": "host", "status": 0 | 1, "domains": [...]}, 1 = up.
+    // Status page: {"name": "ddl", "type": "host", "status": 0 | 1, "domains": [...]}, 1 = up. Read without the API key,
+    // as the public status page is.
     public async Task<Result<IReadOnlyList<DebridLinkHost>>> GetHostsAsync(CancellationToken cancellationToken = default)
     {
         if (hostCache.Get() is { } cached)
@@ -42,7 +51,7 @@ internal sealed class DebridLinkClient(HttpClient httpClient, DebridLinkHostCach
             return Result.Success(cached);
         }
 
-        var value = await SendAsync(() => httpClient.GetAsync(s_hostsUri, cancellationToken), cancellationToken);
+        var value = await SendAsync(() => new HttpRequestMessage(HttpMethod.Get, s_hostsUri), cancellationToken, authenticated: false);
         if (value.IsFailure)
         {
             return value.Error!;
@@ -60,7 +69,7 @@ internal sealed class DebridLinkClient(HttpClient httpClient, DebridLinkHostCach
 
     internal static DebridLinkHost? ToHost(JsonElement host)
     {
-        if (host.ValueKind != JsonValueKind.Object ||
+        if (host.ValueKind != JsonValueKind.Object || !IsFileHost(host) ||
             !host.TryGetProperty("status", out var status) || status.ValueKind != JsonValueKind.Number || !status.TryGetInt32(out var state) ||
             !host.TryGetProperty("domains", out var domains) || domains.ValueKind != JsonValueKind.Array)
         {
@@ -78,9 +87,13 @@ internal sealed class DebridLinkClient(HttpClient httpClient, DebridLinkHostCach
         return hostDomains.Count == 0 ? null : new DebridLinkHost(name, state == 1, hostDomains);
     }
 
+    // The list also holds streaming sites ("type": "stream"): only the file hosts are kept.
+    private static bool IsFileHost(JsonElement host) =>
+        !host.TryGetProperty("type", out var type) || type.ValueKind != JsonValueKind.String || type.GetString() == "host";
+
     public async Task<Result> CheckAccountAsync(CancellationToken cancellationToken = default)
     {
-        var value = await SendAsync(() => httpClient.GetAsync(s_accountUri, cancellationToken), cancellationToken);
+        var value = await SendAsync(() => new HttpRequestMessage(HttpMethod.Get, s_accountUri), cancellationToken);
         return value.IsSuccess ? Result.Success() : value.Error!;
     }
 
@@ -90,7 +103,7 @@ internal sealed class DebridLinkClient(HttpClient httpClient, DebridLinkHostCach
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(url);
 
-        var value = await SendAsync(() => httpClient.PostAsJsonAsync(s_addUri, new { url }, cancellationToken), cancellationToken);
+        var value = await SendAsync(() => new HttpRequestMessage(HttpMethod.Post, s_addUri) { Content = JsonContent.Create(new { url }) }, cancellationToken);
         if (value.IsFailure)
         {
             return value.Error!;
@@ -139,11 +152,18 @@ internal sealed class DebridLinkClient(HttpClient httpClient, DebridLinkHostCach
 
     private static TError WithCode(TError error, string code) => new(error.Code, $"{error.Description} ({code})");
 
-    private async Task<Result<JsonElement>> SendAsync(Func<Task<HttpResponseMessage>> send, CancellationToken cancellationToken)
+    private async Task<Result<JsonElement>> SendAsync(Func<HttpRequestMessage> createRequest, CancellationToken cancellationToken, bool authenticated = true)
     {
         try
         {
-            using var response = await send();
+            using var request = createRequest();
+            var apiKey = settings.Value.ApiKey;
+            if (authenticated && !string.IsNullOrWhiteSpace(apiKey))
+            {
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
+            }
+
+            using var response = await httpClient.SendAsync(request, cancellationToken);
             var body = await ReadBodyAsync(response, cancellationToken);
             if (body is { } json &&
                 json.TryGetProperty("success", out var success) && success.ValueKind == JsonValueKind.True &&
