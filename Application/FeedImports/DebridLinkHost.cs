@@ -20,6 +20,17 @@ public sealed class DebridLinkHostStatuses(IReadOnlyList<DebridLinkHost> hosts)
 
     public bool IsKnownDown(string host) => IsUp(host) == false;
 
+    // The allowed hosts and every other domain of their Debrid-Link host: katfile.biz stands for katfile.com,
+    // katfile.cloud... as hosts move from one domain to another. Only the allowed hosts when the states are unknown.
+    public IReadOnlyList<string> WithSameHostDomains(IReadOnlyList<string> allowedHosts)
+    {
+        ArgumentNullException.ThrowIfNull(allowedHosts);
+        return allowedHosts
+            .Concat(hosts.Where(h => allowedHosts.Any(allowed => allowed.IsSameOrSubdomainOf(h.Domains))).SelectMany(h => h.Domains))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
+
     private DebridLinkHost? Find(string host) => hosts.FirstOrDefault(h => host.IsSameOrSubdomainOf(h.Domains));
 }
 
