@@ -68,6 +68,16 @@ public class FeedImportDecisionAutoRetryTests
     }
 
     [Fact]
+    public void IsRetryDue_Should_WaitForTheNextQuotaReset_WhenItsTimeIsKnown()
+    {
+        var decision = CreateFailed("Download", "Debrid-Link quota reached for this host. (ddl.to)");
+        var later = s_failedAt.AddHours(3);
+
+        decision.IsRetryDue(s_nothingUp, later, lastQuotaResetUtc: s_failedAt.AddMinutes(-1)).Should().BeFalse();
+        decision.IsRetryDue(s_nothingUp, later, lastQuotaResetUtc: s_failedAt.AddHours(2)).Should().BeTrue();
+    }
+
+    [Fact]
     public void IsRetryDue_Should_BeFalse_WhenTheFailureIsReal()
     {
         CreateFailed("Download", "File too large (Import:MaxFileSizeMb).").IsRetryDue(s_fichierUp, s_failedAt.AddDays(2)).Should().BeFalse();

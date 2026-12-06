@@ -137,11 +137,34 @@ public sealed class DownloadFeedImportDecisionCommandHandler(
             return FeedImportError.DebridLinkHostNotSupported;
         }
 
-        var mirrors = await SkipHostsDownAsync(decision, supported, cancellationToken);
+        // Mirrors on a host down on the Debrid-Link status page would fail (and may burn the quota): skipped.
+        // If the states are unavailable, none is skipped.
+        var statuses = await downloadServices.DebridLinkClient.GetHostStatusesAsync(cancellationToken);
+        var up = Skip(decision, supported, m => statuses.IsKnownDown(m.Host), FeedImportError.DebridLinkHostDown);
+        if (up.Count == 0)
+        {
+            return WithHosts(FeedImportError.DebridLinkHostDown, supported);
+        }
+
+        // Mirrors on a host whose daily quota is used up would fail too: skipped, and the decision waits for the
+        // reset (FeedImportRetryKind.Quota). If the quotas are unavailable, none is skipped.
+        var limits = await downloadServices.DebridLinkClient.GetLimitsAsync(cancellationToken);
+        if (limits.IsFailure)
+        {
+            logger.LogWarning("Feed import: Debrid-Link quotas unavailable for decision {DecisionId}: [{Code}] {Description}",
+                decision.Id, limits.Error!.Code, limits.Error.Description);
+        }
+        else if (limits.Value!.IsAccountQuotaReached)
+        {
+            return FeedImportError.DebridLinkQuotaReached;
+        }
+
+        var mirrors = limits.IsSuccess
+            ? Skip(decision, up, m => IsOverQuota(m, statuses, limits.Value!), FeedImportError.DebridLinkHostQuotaReached)
+            : up;
         if (mirrors.Count == 0)
         {
-            var hosts = string.Join(", ", supported.Select(m => m.Host).Distinct(StringComparer.OrdinalIgnoreCase));
-            return new TError(FeedImportError.DebridLinkHostDown.Code, $"{FeedImportError.DebridLinkHostDown.Description} ({hosts})");
+            return WithHosts(FeedImportError.DebridLinkHostQuotaReached, up);
         }
 
         var lastError = FeedImportError.DownloadFailed;
@@ -200,19 +223,34 @@ public sealed class DownloadFeedImportDecisionCommandHandler(
         return usable;
     }
 
-    // Mirrors on a host down on the Debrid-Link status page would fail (and may burn the quota): skipped.
-    // If the state is unavailable, none is skipped.
-    private async Task<IReadOnlyList<DownloadMirror>> SkipHostsDownAsync(
-        FeedImportDecision decision, IReadOnlyList<DownloadMirror> mirrors, CancellationToken cancellationToken)
+    // The mirrors kept, each skipped one noted on the decision with the reason.
+    private List<DownloadMirror> Skip(
+        FeedImportDecision decision, IReadOnlyList<DownloadMirror> mirrors, Func<DownloadMirror, bool> isUnusable, TError reason)
     {
-        var statuses = await downloadServices.DebridLinkClient.GetHostStatusesAsync(cancellationToken);
-        var usable = mirrors.Where(m => !statuses.IsKnownDown(m.Host)).ToList();
-        foreach (var skipped in mirrors.Except(usable))
+        var usable = new List<DownloadMirror>(mirrors.Count);
+        foreach (var mirror in mirrors)
         {
-            decision.NoteMirrorFailure(skipped.Host, FeedImportError.DebridLinkHostDown.Description!, timeProvider);
+            if (isUnusable(mirror))
+            {
+                decision.NoteMirrorFailure(mirror.Host, reason.Description!, timeProvider);
+            }
+            else
+            {
+                usable.Add(mirror);
+            }
         }
 
         return usable;
+    }
+
+    private static bool IsOverQuota(DownloadMirror mirror, DebridLinkHostStatuses statuses, DebridLinkLimits limits) =>
+        statuses.NameOf(mirror.Host) is { } name && limits.Find(name)?.IsReached == true;
+
+    // "Host down on Debrid-Link. (1fichier.com, rapidgator.net)"
+    private static TError WithHosts(TError error, IReadOnlyList<DownloadMirror> mirrors)
+    {
+        var hosts = string.Join(", ", mirrors.Select(m => m.Host).Distinct(StringComparer.OrdinalIgnoreCase));
+        return new TError(error.Code, $"{error.Description} ({hosts})");
     }
 
     public static IReadOnlyList<DownloadMirror> OrderByPriority(IReadOnlyList<DownloadMirror> mirrors, IReadOnlyList<string> hosterPriority)

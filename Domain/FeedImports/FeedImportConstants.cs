@@ -29,7 +29,8 @@ public static class FeedImportConstants
     // (counted since the last user action on it).
     public const int MaxAutoRetries = 3;
 
-    // The Debrid-Link quotas are daily: a decision that failed on a quota is retried once this delay is over.
+    // The Debrid-Link quotas are daily: a decision that failed on a quota is retried after the next reset, or once
+    // this delay is over when the time of the reset could not be read.
     public static readonly TimeSpan QuotaRetryDelay = TimeSpan.FromHours(24);
 
     // Host state changes older than this are deleted, except the latest one of each host.

@@ -60,6 +60,7 @@ public class DownloadFeedImportDecisionCommandHandlerTests
         _debridLink.UnlockAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(Result.Success<DebridLinkFile>(new DebridLinkFile("Blacksad T03.cbz", 1_000, s_downloadUrl)));
         GivenHosts(fichierUp: true, rapidgatorUp: true);
+        GivenLimits();
         _downloader.DownloadAsync(Arg.Any<Uri>(), Arg.Any<long>(), Arg.Any<CancellationToken>())
             .Returns(Result.Success<DownloadedFile>(new DownloadedFile(TempPath, 1_000)));
         _libraryReadService.GetByNameAsync("Imported", s_userId, Arg.Any<CancellationToken>()).Returns(_library);
@@ -93,6 +94,69 @@ public class DownloadFeedImportDecisionCommandHandlerTests
             new DebridLinkHost("1fichier", fichierUp, ["1fichier.com"]),
             new DebridLinkHost("rapidgator", rapidgatorUp, ["rg.to", "rapidgator.net"])
         ]));
+
+    private void GivenLimits(bool accountReached = false, bool fichierReached = false, bool rapidgatorReached = false) =>
+        _debridLink.GetLimitsAsync(Arg.Any<CancellationToken>()).Returns(Result.Success(new DebridLinkLimits(accountReached, TimeSpan.FromHours(3),
+        [
+            new DebridLinkHostLimit("1fichier", fichierReached ? 50 : 3, 50, 0, 0),
+            new DebridLinkHostLimit("rapidgator", 0, 0, rapidgatorReached ? 5_000 : 10, 5_000)
+        ])));
+
+    [Fact]
+    public async Task Handle_Should_SkipTheMirrorOfAHostOverQuota_WhenItsDailyQuotaIsUsedUp()
+    {
+        GivenLimits(fichierReached: true);
+        var decision = GivenDecision();
+
+        var result = await HandleAsync(decision);
+
+        result.IsSuccess.Should().BeTrue();
+        decision.ChosenMirror.Should().Be(RapidgatorUrl);
+        await _debridLink.DidNotReceive().UnlockAsync(FichierUrl, Arg.Any<CancellationToken>());
+        decision.Events.Should().Contain(e => e.Description == "Mirror 1fichier.com failed: Debrid-Link quota reached for this host.");
+    }
+
+    [Fact]
+    public async Task Handle_Should_WaitForTheQuotaReset_WhenEveryHostIsOverQuota()
+    {
+        GivenLimits(fichierReached: true, rapidgatorReached: true);
+        var decision = GivenDecision();
+
+        var result = await HandleAsync(decision);
+
+        result.IsSuccess.Should().BeTrue();
+        decision.Status.Should().Be(FeedImportDecisionStatus.Failed);
+        decision.ErrorStep.Should().Be(DownloadFeedImportDecisionCommandHandler.DownloadStep);
+        decision.ErrorMessage.Should().Be("Debrid-Link quota reached for this host. (1fichier.com, rapidgator.net)");
+        decision.RetryKind.Should().Be(FeedImportRetryKind.Quota);
+        await _debridLink.DidNotReceive().UnlockAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_Should_TryNoMirror_WhenTheAccountQuotaIsReached()
+    {
+        GivenLimits(accountReached: true);
+        var decision = GivenDecision();
+
+        await HandleAsync(decision);
+
+        decision.ErrorMessage.Should().Be("Debrid-Link quota reached.");
+        decision.RetryKind.Should().Be(FeedImportRetryKind.Quota);
+        await _debridLink.DidNotReceive().UnlockAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_Should_TryThePreferredMirror_WhenTheQuotasAreUnavailable()
+    {
+        _debridLink.GetLimitsAsync(Arg.Any<CancellationToken>())
+            .Returns(Result.Failure<DebridLinkLimits>(FeedImportError.DebridLinkUnavailable));
+        var decision = GivenDecision();
+
+        var result = await HandleAsync(decision);
+
+        result.IsSuccess.Should().BeTrue();
+        decision.ChosenMirror.Should().Be(FichierUrl);
+    }
 
     [Fact]
     public async Task Handle_Should_SkipTheMirrorOfAHostDown_WhenDebridLinkReportsIt()

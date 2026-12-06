@@ -420,26 +420,30 @@ public class FeedImportDecision : Entity<Guid>
         message.StartsWith(error.Description!, StringComparison.Ordinal);
 
     // isHostUp: whether Debrid-Link reports the host (a value of Hosts) as up.
-    public bool IsRetryDue(Func<string, bool> isHostUp, DateTime utcNow)
+    // lastQuotaResetUtc: the latest daily reset of the Debrid-Link quotas. A quota failure is due once a reset
+    // followed it; when the reset time is unknown, once FeedImportConstants.QuotaRetryDelay is over.
+    public bool IsRetryDue(Func<string, bool> isHostUp, DateTime utcNow, DateTime? lastQuotaResetUtc = null)
     {
         ArgumentNullException.ThrowIfNull(isHostUp);
         return RetryKind switch
         {
             FeedImportRetryKind.HostDown => Hosts.Any(isHostUp),
-            FeedImportRetryKind.Quota => utcNow - UpdatedAt >= FeedImportConstants.QuotaRetryDelay,
+            FeedImportRetryKind.Quota => lastQuotaResetUtc is { } reset
+                ? UpdatedAt < reset
+                : utcNow - UpdatedAt >= FeedImportConstants.QuotaRetryDelay,
             _ => false
         };
     }
 
-    public bool CanRetryAutomatically(Func<string, bool> isHostUp, DateTime utcNow) =>
-        AutoRetryCount < FeedImportConstants.MaxAutoRetries && IsRetryDue(isHostUp, utcNow);
+    public bool CanRetryAutomatically(Func<string, bool> isHostUp, DateTime utcNow, DateTime? lastQuotaResetUtc = null) =>
+        AutoRetryCount < FeedImportConstants.MaxAutoRetries && IsRetryDue(isHostUp, utcNow, lastQuotaResetUtc);
 
     // Back to Pending like a manual retry, decided by the sync.
-    public Result RetryAutomatically(Func<string, bool> isHostUp, TimeProvider? timeProvider = null)
+    public Result RetryAutomatically(Func<string, bool> isHostUp, TimeProvider? timeProvider = null, DateTime? lastQuotaResetUtc = null)
     {
         var now = Clock.UtcNow(timeProvider);
         var kind = RetryKind;
-        if (!CanRetryAutomatically(isHostUp, now))
+        if (!CanRetryAutomatically(isHostUp, now, lastQuotaResetUtc))
         {
             return FeedImportError.InvalidStatusTransition;
         }

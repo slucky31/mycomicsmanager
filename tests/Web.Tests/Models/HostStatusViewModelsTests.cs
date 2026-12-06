@@ -47,7 +47,7 @@ public sealed class HostStatusViewModelsTests
         var viewModel = FeedImportDecisionViewModel.From(Failed("Download", "Debrid-Link quota reached."));
 
         viewModel.StatusDisplay.Should().Be("Failed");
-        viewModel.SummaryDisplay.Should().Be("Download: Debrid-Link quota reached. Retried automatically 24 h after the failure (attempt 1 of 3).");
+        viewModel.SummaryDisplay.Should().Be("Download: Debrid-Link quota reached. Retried automatically after the daily reset of the Debrid-Link quotas (attempt 1 of 3).");
     }
 
     [Fact]

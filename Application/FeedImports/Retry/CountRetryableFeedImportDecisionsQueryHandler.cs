@@ -18,7 +18,7 @@ public sealed class CountRetryableFeedImportDecisionsQueryHandler(
             return FeedImportError.BadRequest;
         }
 
-        var (due, _) = await WaitingFeedImportDecisions.GetDueAsync(
+        var (due, _, _) = await WaitingFeedImportDecisions.GetDueAsync(
             decisionRepository, debridLinkClient, timeProvider, query.UserId, FeedImportDecidedBy.User, cancellationToken);
         return due.Count;
     }

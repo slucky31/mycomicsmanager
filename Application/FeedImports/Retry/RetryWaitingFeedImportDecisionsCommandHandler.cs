@@ -25,7 +25,7 @@ public sealed class RetryWaitingFeedImportDecisionsCommandHandler(
             return FeedImportError.BadRequest;
         }
 
-        var (due, isHostUp) = await WaitingFeedImportDecisions.GetDueAsync(
+        var (due, isHostUp, lastQuotaResetUtc) = await WaitingFeedImportDecisions.GetDueAsync(
             decisionRepository, debridLinkClient, timeProvider, command.UserId, command.DecidedBy, cancellationToken);
         if (due.Count == 0)
         {
@@ -37,7 +37,7 @@ public sealed class RetryWaitingFeedImportDecisionsCommandHandler(
         foreach (var decision in due)
         {
             var reopened = command.DecidedBy == FeedImportDecidedBy.Auto
-                ? decision.RetryAutomatically(isHostUp, timeProvider)
+                ? decision.RetryAutomatically(isHostUp, timeProvider, lastQuotaResetUtc)
                 : decision.Retry(timeProvider.GetUtcNow().UtcDateTime);
             var reapplied = reopened.IsSuccess ? FeedImportAnalysisRules.Reapply(decision, books, command.DecidedBy, timeProvider) : reopened;
             if (reapplied.IsFailure)
