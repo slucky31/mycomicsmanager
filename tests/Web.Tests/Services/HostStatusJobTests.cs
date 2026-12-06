@@ -2,6 +2,7 @@ using Application.Abstractions.Messaging;
 using Application.FeedImports;
 using Application.FeedImports.HostStatus;
 using Application.Interfaces;
+using AwesomeAssertions;
 using Domain.FeedImports;
 using Domain.Primitives;
 using Domain.Settings;
@@ -82,6 +83,41 @@ public sealed class HostStatusJobTests
         await CreateJob().RecordAsync(TestContext.Current.CancellationToken);
 
         await _handler.DidNotReceiveWithAnyArgs().Handle(default!, TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task CheckNowAsync_Should_ReadTheStatesAtOnce_AndStartASync_WhenAHostIsBackUp()
+    {
+        GivenRecorded("mega");
+
+        var result = await CreateJob().CheckNowAsync(TestContext.Current.CancellationToken);
+
+        result.Value!.CameBackUp.Should().Equal("mega");
+        await _handler.Received(1).Handle(new RecordHostStatusesCommand(Refresh: true), Arg.Any<CancellationToken>());
+        _backgroundJobClient.Received(1).Create(Arg.Is<Job>(j => j.Type == typeof(FeedImportSyncJob)), Arg.Any<IState>());
+    }
+
+    [Fact]
+    public async Task CheckNowAsync_Should_RecordWithoutStartingASync_WhenFeedImportIsTurnedOff()
+    {
+        _featureToggles.IsEnabled(FeatureToggle.FeedImport).Returns(false);
+        GivenRecorded("mega");
+
+        var result = await CreateJob().CheckNowAsync(TestContext.Current.CancellationToken);
+
+        result.IsSuccess.Should().BeTrue();
+        _backgroundJobClient.DidNotReceiveWithAnyArgs().Create(default!, default!);
+    }
+
+    [Fact]
+    public async Task CheckNowAsync_Should_ReturnTheError_WhenDebridLinkIsUnreachable()
+    {
+        _handler.Handle(Arg.Any<RecordHostStatusesCommand>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Failure<RecordHostStatusesResult>(FeedImportError.DebridLinkUnavailable));
+
+        var result = await CreateJob().CheckNowAsync(TestContext.Current.CancellationToken);
+
+        result.Error.Should().Be(FeedImportError.DebridLinkUnavailable);
     }
 
     [Fact]

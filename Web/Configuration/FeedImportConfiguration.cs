@@ -107,6 +107,7 @@ public static class FeedImportConfiguration
 
         services.AddScoped<FeedImportSyncJob>();
         services.AddScoped<HostStatusJob>();
+        services.AddScoped<IHostStatusCheck>(sp => sp.GetRequiredService<HostStatusJob>());
         services.AddSingleton<DebridLinkHostCache>();
         services.AddScoped<FeedImportDownloadJob>();
         services.AddScoped<FeedImportHandlers>();

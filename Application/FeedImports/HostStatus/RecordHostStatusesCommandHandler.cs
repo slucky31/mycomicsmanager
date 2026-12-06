@@ -15,7 +15,9 @@ public sealed class RecordHostStatusesCommandHandler(
     {
         ArgumentNullException.ThrowIfNull(command);
 
-        var hosts = await debridLinkClient.GetHostsAsync(cancellationToken);
+        var hosts = command.Refresh
+            ? await debridLinkClient.RefreshHostsAsync(cancellationToken)
+            : await debridLinkClient.GetHostsAsync(cancellationToken);
         if (hosts.IsFailure)
         {
             return hosts.Error!;

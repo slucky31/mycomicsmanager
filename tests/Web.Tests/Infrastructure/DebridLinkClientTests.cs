@@ -230,6 +230,24 @@ public sealed class DebridLinkClientTests
     }
 
     [Fact]
+    public async Task RefreshHostsAsync_Should_ReadTheStatusPageDespiteTheCache_AndCacheTheNewStates()
+    {
+        var calls = 0;
+        var (client, handler, httpClient) = Build(_ => Json(
+            $$"""{"success":true,"value":[{"name":"mega","type":"host","status":{{(++calls == 1 ? 0 : 1)}},"domains":["mega.nz"]}]}"""));
+        using var _ = httpClient;
+
+        var cached = await client.GetHostsAsync(TestContext.Current.CancellationToken);
+        var refreshed = await client.RefreshHostsAsync(TestContext.Current.CancellationToken);
+        var after = await client.GetHostsAsync(TestContext.Current.CancellationToken);
+
+        cached.Value!.Single().IsUp.Should().BeFalse();
+        refreshed.Value!.Single().IsUp.Should().BeTrue();
+        after.Value.Should().BeSameAs(refreshed.Value);
+        handler.Requests.Should().HaveCount(2);
+    }
+
+    [Fact]
     public async Task GetHostsAsync_Should_ReturnUnavailable_WhenTheValueIsNotAList()
     {
         var (client, _, httpClient) = Build(_ => Json("""{"success":true,"value":{}}"""));
