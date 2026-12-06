@@ -234,6 +234,18 @@ public class FeedImportDecisionTransitionTests
     }
 
     [Fact]
+    public void RecordLinks_Should_KeepManualMirrorsOutOfTheHosts()
+    {
+        var decision = CreatePending();
+        var candidate = s_candidate with { ManualMirrors = [new DownloadMirror("https://fileq.net/abc.html", "fileq.net")] };
+
+        decision.RecordLinks([candidate], s_parsed, "r", FeedImportDecidedBy.Auto);
+
+        decision.GetCandidates().Should().ContainSingle().Which.ManualMirrors.Should().ContainSingle().Which.Host.Should().Be("fileq.net");
+        decision.Hosts.Should().Equal("1fichier.com", "rapidgator.net");
+    }
+
+    [Fact]
     public void GetCandidates_Should_ReturnEmpty_WhenNoLinksRecorded()
     {
         CreatePending().GetCandidates().Should().BeEmpty();

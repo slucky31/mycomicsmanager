@@ -66,7 +66,10 @@ public sealed class ResolveFeedImportArbitrationCommandHandler(
                 decision.EntryTitle,
                 candidates.Select(c => c.FileName).FirstOrDefault(f => f is not null),
                 candidates.Select(c => c.SizeBytes).FirstOrDefault(s => s.HasValue),
-                candidates.SelectMany(c => c.Mirrors).DistinctBy(m => m.Url, StringComparer.Ordinal).ToList());
+                candidates.SelectMany(c => c.Mirrors).DistinctBy(m => m.Url, StringComparer.Ordinal).ToList())
+            {
+                ManualMirrors = candidates.SelectMany(c => c.ManualMirrors).DistinctBy(m => m.Url, StringComparer.Ordinal).ToList()
+            };
         }
 
         var books = await bookReadService.ListIdentitiesByUserAsync(decision.UserId, cancellationToken);

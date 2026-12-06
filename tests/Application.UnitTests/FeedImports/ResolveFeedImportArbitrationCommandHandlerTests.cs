@@ -13,7 +13,10 @@ public class ResolveFeedImportArbitrationCommandHandlerTests
     private static readonly ParsedComicTitle s_parsed = new("Blacksad", null, 3);
 
     private static readonly DownloadCandidate s_first = new("Lien 1", null, null, [new DownloadMirror("https://1fichier.com/?a", "1fichier.com")]);
-    private static readonly DownloadCandidate s_second = new("Lien 2", "Blacksad_T03.cbz", 10, [new DownloadMirror("https://1fichier.com/?b", "1fichier.com")]);
+    private static readonly DownloadCandidate s_second = new("Lien 2", "Blacksad_T03.cbz", 10, [new DownloadMirror("https://1fichier.com/?b", "1fichier.com")])
+    {
+        ManualMirrors = [new DownloadMirror("https://fileq.net/b.html", "fileq.net")]
+    };
 
     private readonly IFeedImportDecisionRepository _repository = Substitute.For<IFeedImportDecisionRepository>();
     private readonly IBookReadService _bookReadService = Substitute.For<IBookReadService>();
@@ -88,6 +91,7 @@ public class ResolveFeedImportArbitrationCommandHandlerTests
         decision.MatchedBookId.Should().Be(existing.Id);
         var candidate = decision.GetCandidates().Should().ContainSingle().Subject;
         candidate.Mirrors.Should().HaveCount(2);
+        candidate.ManualMirrors.Should().ContainSingle().Which.Host.Should().Be("fileq.net");
         candidate.FileName.Should().Be("Blacksad_T03.cbz");
     }
 

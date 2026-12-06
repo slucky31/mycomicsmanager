@@ -494,6 +494,15 @@
     font-weight: 500;
 }
 
+/* Same file on a host MCM does not download from: greyed, for a download by hand. */
+.feed-mirror.is-manual {
+    color: var(--mcm-text-secondary);
+}
+
+.feed-mirror-note {
+    font-style: italic;
+}
+
 /* State of the host on Debrid-Link (#1318): the label says it for screen readers. */
 .host-dot {
     width: 8px;

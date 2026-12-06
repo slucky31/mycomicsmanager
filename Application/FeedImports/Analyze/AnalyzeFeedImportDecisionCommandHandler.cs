@@ -83,7 +83,7 @@ public sealed class AnalyzeFeedImportDecisionCommandHandler(
             return decision.Fail(ExtractionStep, "No link to an allowed host (FeedImport:AllowedDownloadHosts).", timeProvider);
         }
 
-        var grouping = extraction.Links.Count == 0 ? null : DownloadLinkGrouper.Group(extraction.Links, decision.EntryTitle);
+        var grouping = extraction.Links.Count == 0 ? null : GroupWithManualMirrors(extraction, decision.EntryTitle);
         var supportedCount = CountSupportedDecisions(grouping);
         var decisions = CreateDecisions(decision, supportedCount + unsupported.Count);
         if (decisions.IsFailure)
@@ -100,6 +100,13 @@ public sealed class AnalyzeFeedImportDecisionCommandHandler(
             : FailUnsupported(decisions.Value[supportedCount..], unsupported, decision.EntryTitle, isOnlyBook, pageIsbn);
     }
 
+    // The same file on hosts MCM does not download from is kept on the candidate, for the user to fetch by hand.
+    private static LinkGroupingResult GroupWithManualMirrors(ArticleExtraction extraction, string articleTitle)
+    {
+        var grouping = DownloadLinkGrouper.Group(extraction.Links, articleTitle);
+        return grouping with { Candidates = DownloadLinkGrouper.AttachManualMirrors(grouping.Candidates, extraction.UnsupportedLinks) };
+    }
+
     // Ambiguous links stay on a single decision, until the user groups them.
     private static int CountSupportedDecisions(LinkGroupingResult? grouping)
     {
@@ -112,8 +119,8 @@ public sealed class AnalyzeFeedImportDecisionCommandHandler(
     }
 
     // Files only offered on hosts outside FeedImport:AllowedDownloadHosts, one candidate per file.
-    // A file also served by an allowed host is not reported; neither is anything when an allowed link has no
-    // file name, since it may be a mirror of any of them.
+    // A file also served by an allowed host is not reported (it is a manual mirror of that file); neither is anything
+    // when an allowed link has no file name, since it may be a mirror of any of them.
     private static IReadOnlyList<DownloadCandidate> GroupUnsupportedLinks(ArticleExtraction extraction, string articleTitle)
     {
         if (extraction.UnsupportedLinks.Count == 0 || extraction.Links.Any(l => l.FileName is null))

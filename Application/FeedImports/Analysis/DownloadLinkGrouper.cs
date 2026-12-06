@@ -53,6 +53,36 @@ public static class DownloadLinkGrouper
         return Ambiguous(candidates, "Ambiguous grouping: named and unnamed links mixed.");
     }
 
+    // Links on hosts outside FeedImport:AllowedDownloadHosts that serve the file of a candidate become its manual mirrors,
+    // matched by file name. A single candidate whose links have no file name takes them all: they may be its mirrors.
+    public static IReadOnlyList<DownloadCandidate> AttachManualMirrors(IReadOnlyList<DownloadCandidate> candidates, IReadOnlyList<ExtractedLink> otherLinks)
+    {
+        ArgumentNullException.ThrowIfNull(candidates);
+        ArgumentNullException.ThrowIfNull(otherLinks);
+        if (otherLinks.Count == 0)
+        {
+            return candidates;
+        }
+
+        return candidates.Select(c => c with { ManualMirrors = ToMirrors(ManualLinksOf(c, candidates.Count, otherLinks)) }).ToList();
+    }
+
+    private static IEnumerable<ExtractedLink> ManualLinksOf(DownloadCandidate candidate, int candidateCount, IReadOnlyList<ExtractedLink> otherLinks)
+    {
+        if (candidate.FileName is null)
+        {
+            return candidateCount == 1 ? otherLinks : [];
+        }
+
+        var fileName = NormalizeFileName(candidate.FileName);
+        return otherLinks.Where(l => l.FileName is not null && NormalizeFileName(l.FileName) == fileName);
+    }
+
+    private static List<DownloadMirror> ToMirrors(IEnumerable<ExtractedLink> links) => links
+        .DistinctBy(l => l.Url, StringComparer.Ordinal)
+        .Select(l => new DownloadMirror(l.Url, l.Host))
+        .ToList();
+
     private static LinkGroupingResult Ambiguous(IReadOnlyList<DownloadCandidate> candidates, string reason) =>
         new(candidates, IsAmbiguous: true, AmbiguityReason: reason);
 
@@ -64,11 +94,7 @@ public static class DownloadLinkGrouper
         var fileName = links.Select(l => l.FileName).FirstOrDefault(f => f is not null);
         var unnamedLabel = links.Count == 1 ? $"{articleTitle} ({links[0].Host})" : articleTitle;
         var label = fileName is not null ? Path.GetFileNameWithoutExtension(fileName) : unnamedLabel;
-        var mirrors = links
-            .DistinctBy(l => l.Url, StringComparer.Ordinal)
-            .Select(l => new DownloadMirror(l.Url, l.Host))
-            .ToList();
-        return new DownloadCandidate(label, fileName, links.Select(l => l.SizeBytes).FirstOrDefault(s => s.HasValue), mirrors);
+        return new DownloadCandidate(label, fileName, links.Select(l => l.SizeBytes).FirstOrDefault(s => s.HasValue), ToMirrors(links));
     }
 
     internal static string NormalizeFileName(string fileName) =>

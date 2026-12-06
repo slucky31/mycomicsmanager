@@ -13,7 +13,35 @@ public sealed record FeedImportDecisionEventViewModel(
 
 #pragma warning disable CA1054, CA1056 // URL displayed as a link, validated by the domain
 // IsHostUp: state of the host on Debrid-Link, null when unknown.
-public sealed record FeedImportMirrorViewModel(string Url, string Host, bool IsChosen = false, bool? IsHostUp = null);
+// IsManual: a host MCM does not download from (outside FeedImport:AllowedDownloadHosts), for the user to fetch by hand.
+public sealed record FeedImportMirrorViewModel(string Url, string Host, bool IsChosen = false, bool? IsHostUp = null, bool IsManual = false)
+{
+    public string CssClass
+    {
+        get
+        {
+            if (IsManual)
+            {
+                return "feed-mirror is-manual";
+            }
+
+            return IsChosen ? "feed-mirror is-chosen" : "feed-mirror";
+        }
+    }
+
+    public string? Tooltip
+    {
+        get
+        {
+            if (IsManual)
+            {
+                return "MCM does not download from this host: download the file by hand";
+            }
+
+            return IsChosen ? "Mirror used for the download" : null;
+        }
+    }
+}
 
 public sealed record FeedImportCandidateViewModel(int Index, string Label, string? FileName, string? SizeDisplay, IReadOnlyList<FeedImportMirrorViewModel> Mirrors)
 {
@@ -127,7 +155,8 @@ public sealed record FeedImportDecisionViewModel(
                     c.Label,
                     c.FileName,
                     c.SizeBytes.HasValue ? FormatSize(c.SizeBytes.Value) : null,
-                    c.Mirrors.Select(m => new FeedImportMirrorViewModel(m.Url, m.Host, m.Url == decision.ChosenMirror, hostState?.Invoke(m.Host))).ToList()))
+                    [.. c.Mirrors.Select(m => new FeedImportMirrorViewModel(m.Url, m.Host, m.Url == decision.ChosenMirror, hostState?.Invoke(m.Host))),
+                     .. c.ManualMirrors.Select(m => new FeedImportMirrorViewModel(m.Url, m.Host, IsManual: true))]))
                 .ToList(),
             ImportPageUrl: GetImportPageUrl(decision.Status, importLibraryId),
             Actions: new FeedImportDecisionActions(
