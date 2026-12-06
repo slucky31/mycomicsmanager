@@ -6,4 +6,5 @@ namespace Application.FeedImports.Download;
 public sealed record FeedImportDownloadOptions(
     IOptions<FeedImportSettings> FeedImport,
     IOptions<DebridLinkSettings> DebridLink,
-    IOptions<ImportSettings> Import);
+    IOptions<ImportSettings> Import,
+    IOptions<FreeDownloadSettings> FreeDownload);

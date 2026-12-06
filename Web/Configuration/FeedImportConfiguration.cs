@@ -12,6 +12,9 @@ namespace Web.Configuration;
 
 public static class FeedImportConfiguration
 {
+    // Hoster pages and file servers answer a browser.
+    private const string BrowserUserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
+
     public static IServiceCollection AddFeedImport(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddOptions<FeedImportSettings>()
@@ -64,7 +67,7 @@ public static class FeedImportConfiguration
         // Article pages: only the feed sites listed in FeedImport:AllowedSourceHosts (subdomains included), HTTPS only.
         services.AddHttpClient<IArticlePageFetcher, ArticlePageFetcher>(client =>
         {
-            client.DefaultRequestHeaders.Add("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36");
+            client.DefaultRequestHeaders.Add("User-Agent", BrowserUserAgent);
             client.Timeout = TimeSpan.FromSeconds(30);
         })
             .AddHttpMessageHandler(sp =>
@@ -93,14 +96,35 @@ public static class FeedImportConfiguration
             })
             .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false });
 
-        // Unlocked files: hoster domains (FeedImport:AllowedDownloadHosts) and Debrid-Link file servers
-        // (DebridLink:DownloadHosts), subdomains included, HTTPS only. HttpClient.Timeout only covers the headers
-        // (ResponseHeadersRead): the body is bounded by FeedImport:DownloadIdleTimeout and FeedImport:DownloadTimeout.
-        services.AddHttpClient<IFeedImportFileDownloader, FeedImportFileDownloader>(client => client.Timeout = TimeSpan.FromMinutes(5))
+        // Free download pages (when Debrid-Link refuses the link): FreeDownload:Hosts only, checked by the client,
+        // which reads the redirect to the file instead of following it. No cookie kept between two downloads.
+        services.AddOptions<FreeDownloadSettings>()
+            .Bind(configuration.GetSection("FreeDownload"))
+            .Validate(cfg => cfg.MaxWait > TimeSpan.Zero, "FreeDownload:MaxWait must be positive")
+            .Validate(cfg => cfg.MinInterval >= TimeSpan.Zero, "FreeDownload:MinInterval must not be negative")
+            .ValidateOnStart();
+        services.AddSingleton<FreeDownloadThrottle>();
+        services.AddHttpClient<IFreeDownloadClient, FreeDownloadClient>(client =>
+        {
+            client.DefaultRequestHeaders.Add("User-Agent", BrowserUserAgent);
+            client.Timeout = TimeSpan.FromSeconds(30);
+        })
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false });
+
+        // Unlocked files: hoster domains (FeedImport:AllowedDownloadHosts), Debrid-Link file servers
+        // (DebridLink:DownloadHosts) and free download file servers (FreeDownload:DownloadHosts), subdomains included,
+        // HTTPS only. HttpClient.Timeout only covers the headers (ResponseHeadersRead): the body is bounded by
+        // FeedImport:DownloadIdleTimeout and FeedImport:DownloadTimeout.
+        services.AddHttpClient<IFeedImportFileDownloader, FeedImportFileDownloader>(client =>
+        {
+            client.DefaultRequestHeaders.Add("User-Agent", BrowserUserAgent);
+            client.Timeout = TimeSpan.FromMinutes(5);
+        })
             .AddHttpMessageHandler(sp =>
             {
                 var hosts = sp.GetRequiredService<IOptions<FeedImportSettings>>().Value.AllowedDownloadHosts
-                    .Concat(sp.GetRequiredService<IOptions<DebridLinkSettings>>().Value.DownloadHosts);
+                    .Concat(sp.GetRequiredService<IOptions<DebridLinkSettings>>().Value.DownloadHosts)
+                    .Concat(sp.GetRequiredService<IOptions<FreeDownloadSettings>>().Value.DownloadHosts);
                 return new SsrfGuardHandler(sp.GetRequiredService<ILogger<SsrfGuardHandler>>(), new HashSet<string>(hosts, StringComparer.OrdinalIgnoreCase), allowSubdomains: true);
             })
             .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false });

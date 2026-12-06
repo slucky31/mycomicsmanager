@@ -10,7 +10,8 @@ using Microsoft.Extensions.Logging;
 
 namespace Application.FeedImports.Download;
 
-// LinksExtracted decision -> unlock a mirror with Debrid-Link -> stream the file into the temp directory
+// LinksExtracted decision -> unlock a mirror with Debrid-Link (or, when Debrid-Link refuses a FreeDownload:Hosts
+// link, follow the free download page of the host) -> stream the file into the temp directory
 // -> ImportJob created -> file deposited in the import directory of the target library -> Downloaded.
 // The ImportJob is created before the file reaches the watched directory, so the FileWatcher finds an
 // active job for that path and never creates a second one.
@@ -278,13 +279,29 @@ public sealed class DownloadFeedImportDecisionCommandHandler(
     private async Task<Result<MirrorDownload>> DownloadMirrorAsync(
         DownloadMirror mirror, DownloadCandidate candidate, CancellationToken cancellationToken)
     {
-        var unlocked = await downloadServices.DebridLinkClient.UnlockAsync(mirror.Url, cancellationToken);
+        var unlocked = await UnlockAsync(mirror, cancellationToken);
         if (unlocked.IsFailure)
         {
             return unlocked.Error!;
         }
 
-        var file = unlocked.Value!;
+        var link = unlocked.Value!;
+        try
+        {
+            return await DownloadUnlockedAsync(mirror, candidate, link.File, cancellationToken);
+        }
+        finally
+        {
+            if (link.FreeDownloadPage is { } page)
+            {
+                downloadServices.FreeDownloadClient.NoteDownloadEnded(page);
+            }
+        }
+    }
+
+    private async Task<Result<MirrorDownload>> DownloadUnlockedAsync(
+        DownloadMirror mirror, DownloadCandidate candidate, DebridLinkFile file, CancellationToken cancellationToken)
+    {
         var fileName = Path.GetFileName(string.IsNullOrWhiteSpace(file.Name) ? candidate.FileName ?? string.Empty : file.Name);
         var importSettings = options.Import.Value;
         if (!importSettings.SupportedExtensions.Contains(Path.GetExtension(fileName), StringComparer.OrdinalIgnoreCase))
@@ -312,9 +329,34 @@ public sealed class DownloadFeedImportDecisionCommandHandler(
         return new MirrorDownload(mirror, fileName, downloaded.Value!);
     }
 
+    // Debrid-Link first. When it refuses the link (FEED422D: notDebrid, hostNotValid...) of a host listed in
+    // FreeDownload:Hosts, the free download page of the host is followed instead (countdown included).
+    private async Task<Result<UnlockedLink>> UnlockAsync(DownloadMirror mirror, CancellationToken cancellationToken)
+    {
+        var unlocked = await downloadServices.DebridLinkClient.UnlockAsync(mirror.Url, cancellationToken);
+        if (unlocked.IsSuccess)
+        {
+            return new UnlockedLink(unlocked.Value!, null);
+        }
+
+        if (unlocked.Error!.Code != FeedImportError.DebridLinkHostNotSupported.Code
+            || !mirror.Host.IsSameOrSubdomainOf(options.FreeDownload.Value.Hosts)
+            || !Uri.TryCreate(mirror.Url, UriKind.Absolute, out var pageUrl))
+        {
+            return unlocked.Error;
+        }
+
+        logger.LogInformation("Feed import: Debrid-Link refused the {Host} link ({Description}), following the free download page",
+            mirror.Host, unlocked.Error.Description);
+        var free = await downloadServices.FreeDownloadClient.ResolveAsync(pageUrl, cancellationToken);
+        return free.IsSuccess ? new UnlockedLink(free.Value!, pageUrl) : free.Error!;
+    }
+
     private bool IsAllowedDownloadUrl(Uri downloadUrl)
     {
-        var hosts = options.FeedImport.Value.AllowedDownloadHosts.Concat(options.DebridLink.Value.DownloadHosts);
+        var hosts = options.FeedImport.Value.AllowedDownloadHosts
+            .Concat(options.DebridLink.Value.DownloadHosts)
+            .Concat(options.FreeDownload.Value.DownloadHosts);
         return downloadUrl.IsAbsoluteUri
                && downloadUrl.Scheme == Uri.UriSchemeHttps
                && downloadUrl.Host.IsSameOrSubdomainOf(hosts);
@@ -390,4 +432,7 @@ public sealed class DownloadFeedImportDecisionCommandHandler(
     }
 
     private sealed record MirrorDownload(DownloadMirror Mirror, string FileName, DownloadedFile File);
+
+    // FreeDownloadPage: the host page followed when Debrid-Link refused the link, null when Debrid-Link unlocked it.
+    private sealed record UnlockedLink(DebridLinkFile File, Uri? FreeDownloadPage);
 }
