@@ -61,6 +61,14 @@ public class PublishDateHelperTests
     }
 
     [Fact]
+    public void ParsePublishDate_Should_Throw_WhenTheLoggerIsNull()
+    {
+        var act = () => PublishDateHelper.ParsePublishDate("1987", null!);
+
+        act.Should().Throw<ArgumentNullException>().WithParameterName("logger");
+    }
+
+    [Fact]
     public void ParsePublishDate_Should_ReturnNull_WhenDateStringIsUnparseable()
     {
         // Act

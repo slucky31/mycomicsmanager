@@ -282,6 +282,18 @@ public sealed class ImportDirectoryStorageTests : IDisposable
     }
 
     [Fact]
+    public void LocateFailedFile_Should_LookForTheNameOfTheErrorFile_WhenTheErrorFileWasRenamed()
+    {
+        // The errors folder renames a file whose name is taken: the name to look for is the error file's.
+        var moved = CreateFile("RENAMED_lib1", "errors", "comic_20261104.cbz");
+
+        var result = _sut.LocateFailedFile("RENAMED_lib1",
+            Path.Combine(_root, "MYCOMICS_lib1", "comic.cbz"), Path.Combine(_root, "MYCOMICS_lib1", "errors", "comic_20261104.cbz"));
+
+        result.Value.Should().Be(moved);
+    }
+
+    [Fact]
     public void LocateFailedFile_Should_FindTheFileInErrorsByItsName_WhenNoErrorFileWasRecorded()
     {
         var errorFile = CreateFile("MYCOMICS_lib1", "errors", "comic.cbz");
@@ -367,9 +379,23 @@ public sealed class ImportDirectoryStorageTests : IDisposable
         result.Value.Should().Be(Path.Combine(directory, "Blacksad T03 (2).cbz"));
     }
 
+    [Fact]
+    public void GetAvailableFilePath_Should_IncrementTheSuffix_WhileTheNameIsTaken()
+    {
+        var directory = Path.Combine(_root, "A TRIER_lib1");
+        Directory.CreateDirectory(directory);
+        File.WriteAllText(Path.Combine(directory, "Blacksad T03.cbz"), "x");
+        File.WriteAllText(Path.Combine(directory, "Blacksad T03 (2).cbz.part"), "x");
+
+        var result = _sut.GetAvailableFilePath("A TRIER_lib1", "Blacksad T03.cbz");
+
+        result.Value.Should().Be(Path.Combine(directory, "Blacksad T03 (3).cbz"));
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("..")]
+    [InlineData("\0Blacksad.cbz")]
     public void GetAvailableFilePath_Should_Fail_WhenFileNameIsInvalid(string fileName)
     {
         var result = _sut.GetAvailableFilePath("A TRIER_lib1", fileName);
@@ -397,6 +423,21 @@ public sealed class ImportDirectoryStorageTests : IDisposable
         result.IsSuccess.Should().BeTrue();
         File.ReadAllText(destination).Should().Be("data");
         File.Exists(source).Should().BeFalse();
+        File.Exists(destination + ".part").Should().BeFalse();
+    }
+
+    [Fact]
+    public void DepositFile_Should_ReplaceAPartialFileLeftByAnInterruptedDeposit()
+    {
+        var source = CreateSourceFile();
+        Directory.CreateDirectory(Path.Combine(_root, "A TRIER_lib1"));
+        var destination = Path.Combine(_root, "A TRIER_lib1", "Blacksad.cbz");
+        File.WriteAllText(destination + ".part", "stale");
+
+        var result = _sut.DepositFile(source, destination);
+
+        result.IsSuccess.Should().BeTrue();
+        File.ReadAllText(destination).Should().Be("data");
         File.Exists(destination + ".part").Should().BeFalse();
     }
 

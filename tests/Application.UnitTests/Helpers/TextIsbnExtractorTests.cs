@@ -49,16 +49,21 @@ public class TextIsbnExtractorTests
         TextIsbnExtractor.ExtractAll(text).Should().Equal("9782800112343");
     }
 
-    [Fact]
-    public void ExtractAll_Should_ReadAnIsbn10_WhenTheLabelIntroducesOne()
+    [Theory]
+    [InlineData("ISBN-10 : 2-205-05617-4 Imprimé en France")]
+    [InlineData("ISBN 2205056174")]
+    public void ExtractAll_Should_ReadAnIsbn10_WhenTheLabelIntroducesOne(string text)
     {
-        TextIsbnExtractor.ExtractAll("ISBN-10 : 2-205-05617-4 Imprimé en France").Should().Equal("2205056174");
+        TextIsbnExtractor.ExtractAll(text).Should().Equal("2205056174");
     }
 
-    [Fact]
-    public void ExtractAll_Should_KeepTheIsbn10CheckDigit_WhenItIsAnX()
+    [Theory]
+    [InlineData("ISBN 2-8001-1231-x 2024")]
+    [InlineData("ISBN 280011231X")]
+    [InlineData("Déjà paru : 2-8001-1231-x")]
+    public void ExtractAll_Should_KeepTheIsbn10CheckDigit_WhenItIsAnX(string text)
     {
-        TextIsbnExtractor.ExtractAll("ISBN 2-8001-1231-x 2024").Should().Equal("280011231X");
+        TextIsbnExtractor.ExtractAll(text).Should().Equal("280011231X");
     }
 
     [Theory]

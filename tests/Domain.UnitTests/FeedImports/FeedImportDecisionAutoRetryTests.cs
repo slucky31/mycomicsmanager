@@ -145,4 +145,18 @@ public class FeedImportDecisionAutoRetryTests
     [Fact]
     public void HostStatusChangeCreate_Should_ReturnBadRequest_WhenTheHostIsTooLong() =>
         HostStatusChange.Create(new string('a', FeedImportConstants.MaxHostLength + 1), true).Error.Should().Be(FeedImportError.BadRequest);
+
+    [Fact]
+    public void HostStatusChangeCreate_Should_AcceptAHostOfTheMaximumLength() =>
+        HostStatusChange.Create(new string('a', FeedImportConstants.MaxHostLength), true).IsSuccess.Should().BeTrue();
+
+    [Fact]
+    public void IsRetryDue_Should_Throw_WhenTheHostCheckIsNull()
+    {
+        var decision = CreateFailed("Host", "Host down on Debrid-Link. (ddl.to)");
+
+        var act = () => decision.IsRetryDue(null!, s_failedAt);
+
+        act.Should().Throw<ArgumentNullException>().WithParameterName("isHostUp");
+    }
 }

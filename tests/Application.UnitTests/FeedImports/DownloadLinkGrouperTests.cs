@@ -32,7 +32,7 @@ public class DownloadLinkGrouperTests
 
         result.IsAmbiguous.Should().BeTrue();
         result.AmbiguityReason.Should().Contain("same host");
-        result.Candidates.Should().HaveCount(2);
+        result.Candidates.Select(c => c.Label).Should().Equal("Blacksad - Tome 3 (1fichier.com)", "Blacksad - Tome 3 (1fichier.com)");
     }
 
     [Fact]
@@ -76,6 +76,7 @@ public class DownloadLinkGrouperTests
             ArticleTitle);
 
         result.IsAmbiguous.Should().BeTrue();
+        result.AmbiguityReason.Should().Be("Ambiguous grouping: named and unnamed links mixed.");
         result.Candidates.Should().HaveCount(3);
     }
 
@@ -96,8 +97,29 @@ public class DownloadLinkGrouperTests
     }
 
     [Fact]
+    public void Group_Should_GroupByFileAndHost_WhenOnlySomeLinksHaveAGroupKey()
+    {
+        var result = DownloadLinkGrouper.Group(
+            [Link("https://1fichier.com/?a", "1fichier.com", groupKey: "T1"), Link("https://rapidgator.net/file/b", "rapidgator.net")],
+            ArticleTitle);
+
+        result.Candidates.Should().ContainSingle().Which.Mirrors.Should().HaveCount(2);
+    }
+
+    [Fact]
     public void Group_Should_ReturnNoCandidate_WhenNoLink()
     {
-        DownloadLinkGrouper.Group([], ArticleTitle).Candidates.Should().BeEmpty();
+        var result = DownloadLinkGrouper.Group([], ArticleTitle);
+
+        result.Candidates.Should().BeEmpty();
+        result.IsAmbiguous.Should().BeFalse();
+    }
+
+    [Fact]
+    public void Group_Should_Throw_WhenTheLinksAreNull()
+    {
+        var act = () => DownloadLinkGrouper.Group(null!, ArticleTitle);
+
+        act.Should().Throw<ArgumentNullException>().WithParameterName("links");
     }
 }

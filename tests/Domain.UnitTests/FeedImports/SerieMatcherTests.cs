@@ -50,6 +50,7 @@ public class SerieMatcherTests
     [InlineData("Sitting", "Kitten", 3, 7)]
     [InlineData("Abcd", "Abc", 1, 4)]
     [InlineData("Abc", "Xyz", 3, 3)]
+    [InlineData("X", "Yz", 2, 2)]
     public void Similarity_Should_BeTheNormalizedLevenshteinRatio(string left, string right, int distance, int longerLength)
     {
         SerieMatcher.Similarity(left, right).Should().BeApproximately(1 - ((double)distance / longerLength), 1e-9);

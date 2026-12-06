@@ -20,6 +20,7 @@ public class IsbnScanPagesTests
     public void GetScanOrder_Should_OnlyKeepPagesOfBothEnds_WhenFewPagesAreScanned()
     {
         IsbnScanPages.GetScanOrder(48, pagesFromEachEnd: 2).Should().Equal(1, 47, 46, 0);
+        IsbnScanPages.GetScanOrder(48, pagesFromEachEnd: 1).Should().Equal(47, 0);
     }
 
     [Theory]

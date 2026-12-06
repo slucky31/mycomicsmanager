@@ -8,6 +8,10 @@ public class SerieGroupingTests
     private static readonly Guid s_libraryId = Guid.CreateVersion7();
     private static readonly Guid s_otherLibraryId = Guid.CreateVersion7();
 
+    // Two ids whose order is known, for the tie-breakers.
+    private static readonly Guid s_lowId = new(1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+    private static readonly Guid s_highId = new(2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+
     [Fact]
     public void Summarize_Should_GroupTheBooksByNameWhateverTheCase_InEachLibrary()
     {
@@ -59,6 +63,44 @@ public class SerieGroupingTests
     {
         var act = () => SerieGrouping.Summarize([], info: null);
 
-        act.Should().Throw<ArgumentException>();
+        act.Should().Throw<ArgumentException>().WithMessage("A series has at least one book.*").WithParameterName("orderedBooks");
+    }
+
+    [Fact]
+    public void Summarize_Should_Throw_WhenAnArgumentIsNull()
+    {
+        var withoutBooks = () => SerieGrouping.Summarize(books: null!, infos: []);
+        var withoutInfos = () => SerieGrouping.Summarize(books: [], infos: null!);
+        var withoutOrderedBooks = () => SerieGrouping.Summarize(null!, info: null);
+
+        withoutBooks.Should().Throw<ArgumentNullException>().WithParameterName("books");
+        withoutInfos.Should().Throw<ArgumentNullException>().WithParameterName("infos");
+        withoutOrderedBooks.Should().Throw<ArgumentNullException>().WithParameterName("orderedBooks");
+    }
+
+    [Fact]
+    public void Summarize_Should_ListTheSeriesOfTheSameNameByLibrary()
+    {
+        var series = SerieGrouping.Summarize([SerieRows.Book(s_highId, "Thorgal", 1), SerieRows.Book(s_lowId, "Thorgal", 1)], []);
+
+        series.Select(s => s.LibraryId).Should().Equal(s_lowId, s_highId);
+    }
+
+    [Fact]
+    public void Summarize_Should_HaveNoCoverAndNotBeFinished_WhenNothingSaysOtherwise()
+    {
+        var serie = SerieGrouping.Summarize([SerieRows.Book(s_libraryId, "Thorgal", 1)], []).Single();
+
+        serie.Cover.Should().BeEmpty();
+        serie.IsFinished.Should().BeFalse();
+    }
+
+    [Fact]
+    public void OrderByVolume_Should_OrderTheBooksOfTheSameVolumeById()
+    {
+        var second = SerieRows.Book(s_libraryId, "Thorgal", 1) with { BookId = s_highId };
+        var first = SerieRows.Book(s_libraryId, "Thorgal", 1) with { BookId = s_lowId };
+
+        SerieGrouping.OrderByVolume([second, first]).Select(b => b.BookId).Should().Equal(s_lowId, s_highId);
     }
 }

@@ -217,9 +217,11 @@ public sealed class PdfImageExtractorServiceTests : IDisposable
     public void DetermineExtension_Should_ReturnJpg_ForJpegSignature()
         => PdfImageExtractorService.DetermineExtension([0xFF, 0xD8, 0xFF, 0xE0]).Should().Be(".jpg");
 
-    [Fact]
-    public void DetermineExtension_Should_ReturnPng_ForPngSignature()
-        => PdfImageExtractorService.DetermineExtension([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A]).Should().Be(".png");
+    [Theory]
+    [InlineData(new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A })]
+    [InlineData(new byte[] { 0x89, 0x50, 0x4E, 0x47 })]
+    public void DetermineExtension_Should_ReturnPng_ForPngSignature(byte[] rawBytes)
+        => PdfImageExtractorService.DetermineExtension(rawBytes).Should().Be(".png");
 
     [Fact]
     public void DetermineExtension_Should_DefaultToJpg_ForUnknownSignature()
@@ -308,8 +310,25 @@ public sealed class PdfImageExtractorServiceTests : IDisposable
         var pdfPath = Path.Combine(_tempDir, "long.pdf");
         await File.WriteAllBytesAsync(pdfPath, CreatePdfWithTheSameImageOnEveryPage(3, 64), TestContext.Current.CancellationToken);
 
-        var result = await service.ExtractImagesAsync(pdfPath, Path.Combine(_tempDir, "dest"), TestContext.Current.CancellationToken);
+        var destDir = Path.Combine(_tempDir, "dest");
+
+        var result = await service.ExtractImagesAsync(pdfPath, destDir, TestContext.Current.CancellationToken);
 
         result.Error.Should().Be(FileProcessingError.ExtractionLimitExceeded);
+        Directory.GetFiles(destDir).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ExtractImagesAsync_Should_ExtractThePdf_WhenItReachesTheLimitsExactly()
+    {
+        // 3 pages for 3 entries allowed, 3 images of 64 bytes for 192 bytes allowed.
+        var service = new PdfImageExtractorService(
+            NullLogger<PdfImageExtractorService>.Instance, ExtractionLimits.Default with { MaxEntries = 3, MaxBytes = 3 * 64 });
+        var pdfPath = Path.Combine(_tempDir, "exact.pdf");
+        await File.WriteAllBytesAsync(pdfPath, CreatePdfWithTheSameImageOnEveryPage(3, 64), TestContext.Current.CancellationToken);
+
+        var result = await service.ExtractImagesAsync(pdfPath, Path.Combine(_tempDir, "dest"), TestContext.Current.CancellationToken);
+
+        result.Value!.ExtractedImagePaths.Should().HaveCount(3);
     }
 }

@@ -47,6 +47,8 @@ public class IsbnHelperTests
     [InlineData("080442957X", true)]
     [InlineData("043942089X", true)]
     [InlineData("03064A6152", false)]
+    // ';' is '0' + 11: the checksum of "0123456789" stays valid, only the check of the digits refuses it.
+    [InlineData(";123456789", false)]
     [InlineData("0X06406152", false)]
     [InlineData("030640615Y", false)]
     [InlineData("0306406153", false)]
@@ -84,6 +86,7 @@ public class IsbnHelperTests
     [Theory]
     // wrong length
     [InlineData("978030640615", null)]  // 12 chars
+    [InlineData("978220507115", null)]  // 12 chars of a supported prefix
     [InlineData("97803064061577", null)]  // 14 chars
     // unsupported prefix
     [InlineData("9780306406157", null)]  // 978-0
@@ -96,6 +99,7 @@ public class IsbnHelperTests
     [InlineData("979100A000000", null)]
     // 978-2 publisher length 2 (p2 ≤ 19)
     [InlineData("9782010031601", "978-2-01-003160-1")]
+    [InlineData("9782190000001", "978-2-19-000000-1")]
     // 978-2 publisher length 3 (p3 ∈ 200-699)
     [InlineData("9782205071153", "978-2-205-07115-3")]
     // 978-2 publisher length 4 (p4 ∈ 7000-8499)
