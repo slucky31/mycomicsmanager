@@ -45,13 +45,11 @@ internal sealed class DebridLinkClient(
 
     // Status page: {"name": "ddl", "type": "host", "status": 0 | 1, "domains": [...]}, 1 = up. Read without the API key,
     // as the public status page is.
-    public async Task<Result<IReadOnlyList<DebridLinkHost>>> GetHostsAsync(CancellationToken cancellationToken = default)
-    {
-        if (hostCache.Get() is { } cached)
-        {
-            return Result.Success(cached);
-        }
+    public async Task<Result<IReadOnlyList<DebridLinkHost>>> GetHostsAsync(CancellationToken cancellationToken = default) =>
+        hostCache.Get() is { } cached ? Result.Success(cached) : await RefreshHostsAsync(cancellationToken);
 
+    public async Task<Result<IReadOnlyList<DebridLinkHost>>> RefreshHostsAsync(CancellationToken cancellationToken = default)
+    {
         var value = await SendAsync(() => new HttpRequestMessage(HttpMethod.Get, s_hostsUri), cancellationToken, authenticated: false);
         if (value.IsFailure)
         {

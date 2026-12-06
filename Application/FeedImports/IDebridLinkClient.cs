@@ -11,6 +11,9 @@ public interface IDebridLinkClient
     // Hosts with their state on the Debrid-Link status page (GET /downloader/hosts, cached for a few minutes).
     Task<Result<IReadOnlyList<DebridLinkHost>>> GetHostsAsync(CancellationToken cancellationToken = default);
 
+    // Same, read now whatever the cache holds; the cache keeps the new states.
+    Task<Result<IReadOnlyList<DebridLinkHost>>> RefreshHostsAsync(CancellationToken cancellationToken = default);
+
     // Daily quotas of the account, per host, and the time left until they are reset (GET /downloader/limits/all).
     Task<Result<DebridLinkLimits>> GetLimitsAsync(CancellationToken cancellationToken = default);
 

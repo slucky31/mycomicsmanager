@@ -48,6 +48,18 @@ public class HostStatusHandlersTests
         _repository.GetLatestPerHostAsync(Arg.Any<CancellationToken>()).Returns(changes.ToDictionary(c => c.Host));
 
     [Fact]
+    public async Task RecordHandle_Should_ReadTheStatusPageAtOnce_WhenAskedToRefresh()
+    {
+        _debridLink.RefreshHostsAsync(Arg.Any<CancellationToken>())
+            .Returns(Result.Success<IReadOnlyList<DebridLinkHost>>([new DebridLinkHost("mega", true, ["mega.nz"])]));
+
+        var result = await _recordHandler.Handle(new RecordHostStatusesCommand(Refresh: true), TestContext.Current.CancellationToken);
+
+        result.Value!.Changes.Should().Be(1);
+        await _debridLink.DidNotReceive().GetHostsAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task RecordHandle_Should_AddOnlyTheChanges_AndReportTheHostsBackUp()
     {
         GivenHosts(

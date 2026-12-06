@@ -150,4 +150,12 @@ public sealed class HostStatusViewModelsTests
     [InlineData(2, 4, 0, "2 d 4 h")]
     public void FormatDuration_Should_UseTheLargestUnits(int days, int hours, int seconds, string expected) =>
         HostStatusPageViewModel.FormatDuration(new TimeSpan(days, hours, 0, seconds)).Should().Be(expected);
+
+    [Theory]
+    [InlineData(0, "", "Checked: no change.")]
+    [InlineData(1, "", "Checked: 1 change.")]
+    [InlineData(3, "mega,ddl", "Checked: 3 changes · back up: mega, ddl.")]
+    public void CheckDisplay_Should_CountTheChanges_AndNameTheHostsBackUp(int changes, string cameBackUp, string expected) =>
+        HostStatusPageViewModel.CheckDisplay(new RecordHostStatusesResult(changes, cameBackUp.Split(',', StringSplitOptions.RemoveEmptyEntries), 0))
+            .Should().Be(expected);
 }

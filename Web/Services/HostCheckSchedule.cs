@@ -11,6 +11,10 @@ public sealed record HostCheckTimes(DateTime? LastCheck, DateTime? NextCheck)
 {
     public static HostCheckTimes Unknown { get; } = new(null, null);
 
+    // A Check now (checkedAt) later than the last check of the job is the last check.
+    public HostCheckTimes CheckedAt(DateTime? checkedAt) =>
+        checkedAt is { } at && (LastCheck is null || at > LastCheck) ? this with { LastCheck = at } : this;
+
     // "Last check 22/11/2026 11:20 · next at 11:30", "Not checked yet".
     public string Display
     {

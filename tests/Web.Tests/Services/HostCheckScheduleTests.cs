@@ -49,6 +49,17 @@ public class HostCheckScheduleTests
     }
 
     [Fact]
+    public void CheckedAt_Should_KeepTheLatestCheck()
+    {
+        var times = new HostCheckTimes(s_lastCheck, s_nextCheck);
+
+        times.CheckedAt(s_lastCheck.AddMinutes(3)).Should().Be(new HostCheckTimes(s_lastCheck.AddMinutes(3), s_nextCheck));
+        times.CheckedAt(s_lastCheck.AddMinutes(-3)).Should().Be(times);
+        times.CheckedAt(null).Should().Be(times);
+        HostCheckTimes.Unknown.CheckedAt(s_lastCheck).Should().Be(new HostCheckTimes(s_lastCheck, null));
+    }
+
+    [Fact]
     public void Display_Should_GiveTheLastCheckAndTheNextTime()
     {
         var next = s_nextCheck.ToLocalTime().ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture);

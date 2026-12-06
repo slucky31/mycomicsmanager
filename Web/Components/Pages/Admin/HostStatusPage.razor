@@ -7,13 +7,14 @@
     <header class="hosts-bar">
         <MudIconButton Icon="@Icons.Material.Filled.ArrowBack" Href="/settings" aria-label="Back to settings" Class="hosts-back" />
         <h1>Debrid-Link hosts</h1>
-        <MudIconButton Icon="@Icons.Material.Filled.Refresh" Disabled="_isLoading" OnClick="LoadAsync" aria-label="Refresh" Class="hosts-refresh" />
+        <MudIconButton Icon="@Icons.Material.Filled.Refresh" Disabled="_isLoading" OnClick="CheckNowAsync" aria-label="Check Debrid-Link now"
+                       title="Check Debrid-Link now" Class="hosts-refresh" />
     </header>
 
     <div class="hosts-content">
         <p class="hosts-hint">
-            The state of each host on the Debrid-Link status page, checked every 10 minutes. Only the changes are kept, for 90 days.
-            A host back up starts a sync, which retries the feeds waiting for it.
+            The state of each host on the Debrid-Link status page, checked every 10 minutes, or at once with the refresh button.
+            Only the changes are kept, for 90 days. A host back up starts a sync, which retries the feeds waiting for it.
         </p>
         <p class="hosts-check">
             <MudIcon Icon="@Icons.Material.Filled.Schedule" Size="Size.Small" />

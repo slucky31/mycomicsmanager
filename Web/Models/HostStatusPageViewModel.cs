@@ -21,6 +21,21 @@ public sealed record HostStatusPageViewModel(
 {
     public static HostStatusPageViewModel Empty { get; } = new([], [], 0, false);
 
+    // The result of a Check now: "Checked: no change.", "Checked: 2 changes · back up: mega, ddl."
+    public static string CheckDisplay(RecordHostStatusesResult recorded)
+    {
+        ArgumentNullException.ThrowIfNull(recorded);
+        var changes = recorded.Changes switch
+        {
+            0 => "no change",
+            1 => "1 change",
+            var n => string.Create(CultureInfo.InvariantCulture, $"{n} changes"),
+        };
+        return recorded.CameBackUp.Count == 0
+            ? $"Checked: {changes}."
+            : $"Checked: {changes} · back up: {string.Join(", ", recorded.CameBackUp)}.";
+    }
+
     // downOnly: the "Down" chip; host: the history of one host (null: every host).
     public static HostStatusPageViewModel From(HostStatusOverview overview, bool downOnly = false, string? host = null, TimeProvider? timeProvider = null)
     {
