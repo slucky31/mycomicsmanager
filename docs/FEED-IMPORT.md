@@ -22,8 +22,10 @@ d'architecture est documentée dans [ADR-0019](adr/0019-integration-miniflux-deb
    - un extracteur dédié (planete-bd.org, zone-ebook.com) ne lit que le bloc de l'article — ni barre
      latérale, ni publicités, ni liens « Tous mes fichiers » — et relève l'ISBN s'il est indiqué ; pour un
      autre site, ou si la mise en page change, un extracteur générique lit toute la page ;
-   - les liens vers les hébergeurs de `FeedImport:AllowedDownloadHosts` sont extraits puis regroupés :
-     les liens vers le même fichier (même nom, ou hébergeurs différents) sont des **miroirs** ;
+   - un hôte de `FeedImport:AllowedDownloadHosts` vaut pour tous les domaines de son hébergeur chez
+     Debrid-Link (`GET /downloader/hosts`) : `katfile.biz` couvre aussi `katfile.com`, `katfile.cloud`… ;
+     si Debrid-Link ne répond pas, la liste seule s'applique ;
+   - les liens vers ces hébergeurs sont extraits puis regroupés : les liens vers le même fichier (même nom, ou hébergeurs différents) sont des **miroirs** ;
      des noms de fichiers différents sont des **livres différents**, chacun avec sa propre décision ;
    - un fichier proposé uniquement sur un hébergeur absent de `FeedImport:AllowedDownloadHosts`
      (fileq.net, frdl.io…) devient une décision `Failed` à l'étape *Link extraction* qui garde ses liens,
@@ -161,7 +163,7 @@ environment:
 | `FeedImport:UserEmail` | — | Email de l'utilisateur MCM propriétaire des décisions (obligatoire si activé) |
 | `FeedImport:SyncIntervalMinutes` | `30` | Intervalle du job `feed-import-sync` |
 | `FeedImport:AllowedSourceHosts` | `planete-bd.org`, `zone-ebook.com` | Domaines des pages d'articles autorisés, sous-domaines compris |
-| `FeedImport:AllowedDownloadHosts` | `dailyuploads.net`, `katfile.biz`, `trbt.cc`, `turbobit.net`, `rapidgator.net`, `1fichier.com` | Domaines des hébergeurs dont les liens sont retenus, sous-domaines compris (relevés sur les deux sites en octobre 2026). `fileq.net` et `frdl.io`, aussi présents sur les sites, sont volontairement exclus : Debrid-Link ne les prend pas en charge (`GET /downloader/domains`) |
+| `FeedImport:AllowedDownloadHosts` | `dailyuploads.net`, `katfile.biz`, `trbt.cc`, `turbobit.net`, `rapidgator.net`, `1fichier.com` | Domaines des hébergeurs dont les liens sont retenus, sous-domaines compris (relevés sur les deux sites en octobre 2026), et tous les autres domaines de leur hébergeur chez Debrid-Link. `fileq.net` et `frdl.io`, aussi présents sur les sites, sont volontairement exclus : Debrid-Link ne les prend pas en charge (`GET /downloader/domains`) |
 | `Miniflux:BaseUrl` | `http://miniflux:8080` | URL de Miniflux ; seul cet hôte est autorisé par le garde-fou SSRF |
 | `Miniflux:ApiKey` | — | Clé d'API Miniflux (obligatoire si activé) — `Miniflux__ApiKey` |
 | `Miniflux:CategoryName` | `BD` | Catégorie Miniflux surveillée |

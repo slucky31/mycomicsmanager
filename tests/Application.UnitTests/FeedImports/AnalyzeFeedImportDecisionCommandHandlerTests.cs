@@ -19,6 +19,7 @@ public class AnalyzeFeedImportDecisionCommandHandlerTests
     private readonly IArticlePageFetcher _pageFetcher = Substitute.For<IArticlePageFetcher>();
     private readonly IBookReadService _bookReadService = Substitute.For<IBookReadService>();
     private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
+    private readonly IDebridLinkClient _debridLink = Substitute.For<IDebridLinkClient>();
     private readonly FeedImportSettings _settings = new()
     {
         AllowedSourceHosts = ["planete-bd.org", "zone-ebook.com"],
@@ -30,10 +31,13 @@ public class AnalyzeFeedImportDecisionCommandHandlerTests
     {
         _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>()).Returns(Result.Success<int>(1));
         _bookReadService.ListIdentitiesByUserAsync(s_userId, Arg.Any<CancellationToken>()).Returns([]);
+        _debridLink.GetHostsAsync(Arg.Any<CancellationToken>())
+            .Returns(Result.Failure<IReadOnlyList<DebridLinkHost>>(FeedImportError.DebridLinkUnavailable));
         _handler = new AnalyzeFeedImportDecisionCommandHandler(
             _repository,
             new ArticleLinkSources(_pageFetcher,
-                [new PlaneteBdLinkExtractor(NullLogger<PlaneteBdLinkExtractor>.Instance), new ZoneEbookLinkExtractor(NullLogger<ZoneEbookLinkExtractor>.Instance), new GenericDownloadLinkExtractor()]),
+                [new PlaneteBdLinkExtractor(NullLogger<PlaneteBdLinkExtractor>.Instance), new ZoneEbookLinkExtractor(NullLogger<ZoneEbookLinkExtractor>.Instance), new GenericDownloadLinkExtractor()],
+                _debridLink),
             _bookReadService, _unitOfWork, Options.Create(_settings), NullLogger<AnalyzeFeedImportDecisionCommandHandler>.Instance, TimeProvider.System);
     }
 
@@ -90,6 +94,32 @@ public class AnalyzeFeedImportDecisionCommandHandlerTests
     {
         var decision = GivenDecision();
         GivenPage("<a href=\"https://other.example/x\">x</a>");
+
+        await HandleAsync(decision);
+
+        decision.Status.Should().Be(FeedImportDecisionStatus.Failed);
+        decision.ErrorStep.Should().Be(AnalyzeFeedImportDecisionCommandHandler.ExtractionStep);
+    }
+
+    [Fact]
+    public async Task Handle_Should_KeepALinkOnAnotherDomainOfAnAllowedHost_WhenDebridLinkListsIt()
+    {
+        _debridLink.GetHostsAsync(Arg.Any<CancellationToken>()).Returns(Result.Success<IReadOnlyList<DebridLinkHost>>(
+            [new DebridLinkHost("katfile", true, ["katfile.com", "katfile.cloud", "katfile.biz"]), new DebridLinkHost("mega", true, ["mega.nz"])]));
+        var decision = GivenDecision();
+        GivenPage("<a href=\"https://katfile.com/abc/Blacksad.T03.cbz.html\">Katfile</a><a href=\"https://mega.nz/file/x\">Mega</a>");
+
+        await HandleAsync(decision);
+
+        decision.Status.Should().Be(FeedImportDecisionStatus.LinksExtracted);
+        decision.GetCandidates().Should().ContainSingle().Which.Mirrors.Should().ContainSingle().Which.Host.Should().Be("katfile.com");
+    }
+
+    [Fact]
+    public async Task Handle_Should_KeepOnlyTheListedDomains_WhenDebridLinkCannotBeReached()
+    {
+        var decision = GivenDecision();
+        GivenPage("<a href=\"https://katfile.com/abc/Blacksad.T03.cbz.html\">Katfile</a>");
 
         await HandleAsync(decision);
 

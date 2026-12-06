@@ -12,6 +12,7 @@ namespace Application.FeedImports.Analyze;
 // Pending decision -> fetch the article page -> extract and group links -> duplicate check per book.
 // Ends in LinksExtracted, AwaitingArbitration, SkippedDuplicate or Failed; never downloads anything.
 // Each file only offered on a host outside FeedImport:AllowedDownloadHosts becomes a Failed decision keeping its links.
+// An allowed host stands for every domain of its Debrid-Link host (katfile.biz for katfile.com...).
 public sealed class AnalyzeFeedImportDecisionCommandHandler(
     IFeedImportDecisionRepository decisionRepository,
     ArticleLinkSources linkSources,
@@ -76,7 +77,8 @@ public sealed class AnalyzeFeedImportDecisionCommandHandler(
 
         var extractor = linkSources.Extractors.FirstOrDefault(e => !e.IsFallback && e.CanHandle(pageUri))
                         ?? linkSources.Extractors.First(e => e.IsFallback);
-        var extraction = extractor.Extract(htmlResult.Value!, pageUri, settings.AllowedDownloadHosts);
+        var hostStatuses = await linkSources.DebridLinkClient.GetHostStatusesAsync(cancellationToken);
+        var extraction = extractor.Extract(htmlResult.Value!, pageUri, hostStatuses.WithSameHostDomains(settings.AllowedDownloadHosts));
         var unsupported = GroupUnsupportedLinks(extraction, decision.EntryTitle);
         if (extraction.Links.Count == 0 && unsupported.Count == 0)
         {
