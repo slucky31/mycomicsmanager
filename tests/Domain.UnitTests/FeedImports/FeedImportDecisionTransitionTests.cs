@@ -501,6 +501,8 @@ public class FeedImportDecisionTransitionTests
         decision.Fail(step, errorMessage).Error.Should().Be(FeedImportError.BadRequest);
         decision.FailWithLinks([s_candidate], s_parsed, step, errorMessage).Error.Should().Be(FeedImportError.BadRequest);
         decision.Status.Should().Be(FeedImportDecisionStatus.Pending);
+        decision.Links.Should().BeNull();
+        decision.ParsedSerie.Should().BeNull();
     }
 
     [Fact]

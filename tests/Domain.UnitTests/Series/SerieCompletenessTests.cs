@@ -77,7 +77,7 @@ public class SerieCompletenessTests
     {
         var act = () => SerieCompleteness.Of(null!, totalVolumes: null);
 
-        act.Should().Throw<ArgumentNullException>();
+        act.Should().Throw<ArgumentNullException>().WithParameterName("ownedVolumes");
     }
 
     [Fact]

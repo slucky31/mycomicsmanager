@@ -267,6 +267,7 @@ public sealed class ArchiveExtractorServiceTests : IDisposable
 
         result.IsSuccess.Should().BeTrue();
         result.Value!.ExtractedFiles.Should().BeEmpty();
+        result.Value.ComicInfoXmlPath.Should().Be(Path.Combine(destDir, "ComicInfo.xml"));
         result.Value.NestedArchives.Should().BeEmpty();
     }
 
@@ -338,6 +339,44 @@ public sealed class ArchiveExtractorServiceTests : IDisposable
         var result = await service.ExtractAsync(archivePath, CreateDestDir(), TestContext.Current.CancellationToken);
 
         result.Error.Should().Be(Domain.ImportJobs.ImportJobError.InsufficientDiskSpace);
+    }
+
+    private static ArchiveExtractorService ServiceWith(int maxEntries, long maxBytes, long availableBytes) =>
+        new(NullLogger<ArchiveExtractorService>.Instance,
+            ExtractionLimits.Default with { MaxEntries = maxEntries, MaxBytes = maxBytes, AvailableBytes = _ => availableBytes });
+
+    private string TwoPagesOf3Bytes() =>
+        WriteArchive("two-pages.cbz", ZipBytes(("page01.jpg", [1, 2, 3]), ("page02.jpg", [4, 5, 6])));
+
+    [Fact]
+    public async Task ExtractAsync_Should_ExtractTheArchive_WhenItReachesTheLimitsExactly()
+    {
+        var service = ServiceWith(maxEntries: 2, maxBytes: 6, availableBytes: 6);
+
+        var result = await service.ExtractAsync(TwoPagesOf3Bytes(), CreateDestDir(), TestContext.Current.CancellationToken);
+
+        result.Value!.ExtractedFiles.Should().HaveCount(2);
+    }
+
+    [Fact]
+    public async Task ExtractAsync_Should_RefuseTheArchive_WhenItHasMoreEntriesThanAllowed()
+    {
+        var service = ServiceWith(maxEntries: 1, maxBytes: 6, availableBytes: 6);
+
+        var result = await service.ExtractAsync(TwoPagesOf3Bytes(), CreateDestDir(), TestContext.Current.CancellationToken);
+
+        result.Error.Should().Be(FileProcessingError.CorruptArchive);
+    }
+
+    [Fact]
+    public async Task ExtractAsync_Should_RefuseTheArchive_WhenItsEntriesAddUpToMoreThanAllowed()
+    {
+        // Each page fits the limit, both together do not.
+        var service = ServiceWith(maxEntries: 2, maxBytes: 5, availableBytes: 6);
+
+        var result = await service.ExtractAsync(TwoPagesOf3Bytes(), CreateDestDir(), TestContext.Current.CancellationToken);
+
+        result.Error.Should().Be(FileProcessingError.CorruptArchive);
     }
 
     [Fact]
