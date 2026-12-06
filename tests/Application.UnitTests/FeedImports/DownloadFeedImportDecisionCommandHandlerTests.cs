@@ -20,16 +20,19 @@ public class DownloadFeedImportDecisionCommandHandlerTests
 {
     private const string FichierUrl = "https://1fichier.com/?abc";
     private const string RapidgatorUrl = "https://rapidgator.net/file/x/Blacksad T03.cbz.html";
+    private const string DailyUploadsUrl = "https://dailyuploads.net/r4o2q99kc0bp/Blacksad T03.cbz";
     private const string TempPath = "/data/temp/feed-imports/file.download";
     private const string TargetPath = "/data/import/A TRIER/Blacksad T03.cbz";
 
     private static readonly Guid s_userId = Guid.CreateVersion7();
     private static readonly Uri s_downloadUrl = new("https://srv1.debrid.link/dl/abc/Blacksad T03.cbz");
+    private static readonly Uri s_freeDownloadUrl = new("https://d900.files-cdn.com/d/xyz/Blacksad T03.cbz");
 
     private readonly IFeedImportDecisionRepository _repository = Substitute.For<IFeedImportDecisionRepository>();
     private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
     private readonly IDebridLinkClient _debridLink = Substitute.For<IDebridLinkClient>();
     private readonly IFeedImportFileDownloader _downloader = Substitute.For<IFeedImportFileDownloader>();
+    private readonly IFreeDownloadClient _freeDownload = Substitute.For<IFreeDownloadClient>();
     private readonly ILibraryReadService _libraryReadService = Substitute.For<ILibraryReadService>();
     private readonly ICommandHandler<CreateLibraryCommand, Library> _createLibrary = Substitute.For<ICommandHandler<CreateLibraryCommand, Library>>();
     private readonly IImportDirectoryStorage _storage = Substitute.For<IImportDirectoryStorage>();
@@ -47,6 +50,7 @@ public class DownloadFeedImportDecisionCommandHandlerTests
         DownloadHosts = ["debrid.link"]
     };
     private readonly ImportSettings _importSettings = new() { MaxFileSizeMb = 10 };
+    private readonly FreeDownloadSettings _freeDownloadSettings = new() { Hosts = ["dailyuploads.net"], DownloadHosts = ["files-cdn.com"] };
     private readonly Library _library = Library.Create("Imported", "#5C6BC0", "CollectionsBookmark", LibraryBookType.Digital, s_userId).Value!;
     private readonly ImportJob _importJob;
     private readonly DownloadFeedImportDecisionCommandHandler _handler;
@@ -56,7 +60,7 @@ public class DownloadFeedImportDecisionCommandHandlerTests
         _importJob = ImportJob.Create("Blacksad T03.cbz", TargetPath, 1_000, _library.Id).Value!;
         _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>()).Returns(Result.Success<int>(1));
         _debridLink.GetSupportedDomainsAsync(Arg.Any<CancellationToken>())
-            .Returns(Result.Success<IReadOnlyList<string>>(["1fichier.com", "rapidgator.net"]));
+            .Returns(Result.Success<IReadOnlyList<string>>(["1fichier.com", "rapidgator.net", "dailyuploads.net"]));
         _debridLink.UnlockAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(Result.Success<DebridLinkFile>(new DebridLinkFile("Blacksad T03.cbz", 1_000, s_downloadUrl)));
         GivenHosts(fichierUp: true, rapidgatorUp: true);
@@ -72,9 +76,9 @@ public class DownloadFeedImportDecisionCommandHandlerTests
         _handler = new DownloadFeedImportDecisionCommandHandler(
             _repository,
             _unitOfWork,
-            new FeedImportDownloadServices(_debridLink, _downloader),
+            new FeedImportDownloadServices(_debridLink, _downloader, _freeDownload),
             new FeedImportDepositServices(_libraryReadService, _createLibrary, _storage, _createImportJob, _enqueuer, _autoRetryDownloads),
-            new FeedImportDownloadOptions(Options.Create(_feedImportSettings), Options.Create(_debridLinkSettings), Options.Create(_importSettings)),
+            new FeedImportDownloadOptions(Options.Create(_feedImportSettings), Options.Create(_debridLinkSettings), Options.Create(_importSettings), Options.Create(_freeDownloadSettings)),
             NullLogger<DownloadFeedImportDecisionCommandHandler>.Instance, TimeProvider.System);
     }
 
@@ -205,6 +209,65 @@ public class DownloadFeedImportDecisionCommandHandlerTests
 
     private Task<Result> HandleAsync(FeedImportDecision decision) =>
         _handler.Handle(new DownloadFeedImportDecisionCommand(decision.Id), TestContext.Current.CancellationToken);
+
+    private FeedImportDecision GivenSingleMirrorDecision(string url, string host)
+    {
+        var decision = FeedImportDecision.Create(s_userId, 8, "Blacksad - Tome 3", "https://zone-ebook.com/blacksad-3", null).Value!;
+        decision.RecordLinks([new DownloadCandidate("Blacksad T03", "Blacksad T03.cbz", 1_000, [new DownloadMirror(url, host)])],
+            new ParsedComicTitle("Blacksad", null, 3), "1 miroir", FeedImportDecidedBy.Auto);
+        _repository.GetByIdAsync(decision.Id, Arg.Any<CancellationToken>()).Returns(decision);
+        return decision;
+    }
+
+    private void GivenDebridLinkRefuses(string url) =>
+        _debridLink.UnlockAsync(url, Arg.Any<CancellationToken>()).Returns(Result.Failure<DebridLinkFile>(
+            new TError(FeedImportError.DebridLinkHostNotSupported.Code, $"{FeedImportError.DebridLinkHostNotSupported.Description} (notDebrid)")));
+
+    [Fact]
+    public async Task Handle_Should_DownloadThroughTheFreeDownloadPage_WhenDebridLinkRefusesAFreeDownloadHostLink()
+    {
+        GivenDebridLinkRefuses(DailyUploadsUrl);
+        _freeDownload.ResolveAsync(new Uri(DailyUploadsUrl), Arg.Any<CancellationToken>())
+            .Returns(Result.Success(new DebridLinkFile("Blacksad T03.cbz", null, s_freeDownloadUrl)));
+        var decision = GivenSingleMirrorDecision(DailyUploadsUrl, "dailyuploads.net");
+
+        var result = await HandleAsync(decision);
+
+        result.IsSuccess.Should().BeTrue();
+        decision.Status.Should().Be(FeedImportDecisionStatus.Downloaded);
+        decision.ChosenMirror.Should().Be(DailyUploadsUrl);
+        await _downloader.Received(1).DownloadAsync(s_freeDownloadUrl, 10L * 1024 * 1024, Arg.Any<CancellationToken>());
+        _freeDownload.Received(1).NoteDownloadEnded(new Uri(DailyUploadsUrl));
+    }
+
+    [Fact]
+    public async Task Handle_Should_FailWithoutWaitingForTheHost_WhenTheFreeDownloadPageAsksForACaptcha()
+    {
+        GivenDebridLinkRefuses(DailyUploadsUrl);
+        _freeDownload.ResolveAsync(Arg.Any<Uri>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Failure<DebridLinkFile>(FeedImportError.FreeDownloadCaptcha));
+        var decision = GivenSingleMirrorDecision(DailyUploadsUrl, "dailyuploads.net");
+
+        await HandleAsync(decision);
+
+        decision.Status.Should().Be(FeedImportDecisionStatus.Failed);
+        decision.ErrorMessage.Should().Be(FeedImportError.FreeDownloadCaptcha.Description);
+        decision.RetryKind.Should().Be(FeedImportRetryKind.None);
+        await _downloader.DidNotReceive().DownloadAsync(Arg.Any<Uri>(), Arg.Any<long>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_Should_NotFollowTheFreeDownloadPage_WhenTheRefusedHostIsNotAFreeDownloadHost()
+    {
+        GivenDebridLinkRefuses(RapidgatorUrl);
+        var decision = GivenSingleMirrorDecision(RapidgatorUrl, "rapidgator.net");
+
+        await HandleAsync(decision);
+
+        decision.ErrorMessage.Should().Be("Host not supported by Debrid-Link. (notDebrid)");
+        await _freeDownload.DidNotReceive().ResolveAsync(Arg.Any<Uri>(), Arg.Any<CancellationToken>());
+        _freeDownload.DidNotReceiveWithAnyArgs().NoteDownloadEnded(default!);
+    }
 
     [Fact]
     public async Task Handle_Should_DepositFileAndLinkImportJob_WhenPreferredMirrorWorks()
