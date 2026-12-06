@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [versionize](https://github.com/versionize/versionize) for commit guidelines.
 
+<a name="11.14.0"></a>
+## [11.14.0](https://www.github.com/slucky31/mycomicsmanager/releases/tag/v11.14.0) (2026-12-06)
+
+### ✨ Features
+
+* **feeds:** retry Debrid-Link quota failures at the daily reset and check the quota before downloading ([#1404](https://www.github.com/slucky31/mycomicsmanager/issues/1404)) ([49ab7a8](https://www.github.com/slucky31/mycomicsmanager/commit/49ab7a8597d46494707e62a905f9ec22dd86cadc))
+
 <a name="11.13.0"></a>
 ## [11.13.0](https://www.github.com/slucky31/mycomicsmanager/releases/tag/v11.13.0) (2026-12-06)
 
