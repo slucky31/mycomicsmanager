@@ -165,15 +165,19 @@
                         @foreach (var mirror in candidate.Mirrors)
                         {
                             <span class="feed-mirror-item">
-                                <a class="@(mirror.IsChosen ? "feed-mirror is-chosen" : "feed-mirror")" href="@mirror.Url"
+                                <a class="@mirror.CssClass" href="@mirror.Url"
                                    target="_blank" rel="noopener noreferrer nofollow"
-                                   title="@(mirror.IsChosen ? "Mirror used for the download" : null)">
+                                   title="@mirror.Tooltip">
                                     <MudIcon Icon="@(mirror.IsChosen ? Icons.Material.Filled.CheckCircle : Icons.Material.Filled.OpenInNew)" Size="Size.Small" />
                                     @if (mirror.IsHostUp is { } isUp)
                                     {
                                         <span class="@($"host-dot {(isUp ? "up" : "down")}")" role="img" aria-label="@(isUp ? "Up on Debrid-Link" : "Down on Debrid-Link")"></span>
                                     }
                                     @mirror.Host
+                                    @if (mirror.IsManual)
+                                    {
+                                        <span class="feed-mirror-note">by hand</span>
+                                    }
                                 </a>
                                 @* Copied in the browser (feedImports.js): Safari allows a copy only during the click itself. *@
                                 <MudIconButton Icon="@Icons.Material.Outlined.ContentCopy" Size="Size.Small" Class="feed-copy-link"

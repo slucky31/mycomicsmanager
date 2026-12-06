@@ -260,7 +260,7 @@ public class AnalyzeFeedImportDecisionCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_Should_NotReportFile_WhenAnAllowedHostAlsoServesIt()
+    public async Task Handle_Should_KeepTheOtherHostAsManualMirror_WhenAnAllowedHostAlsoServesTheFile()
     {
         _settings.AllowedDownloadHosts = ["trbt.cc"];
         var decision = GivenDecision(title: "El Borbah - Tome 1");
@@ -269,7 +269,10 @@ public class AnalyzeFeedImportDecisionCommandHandlerTests
         await HandleAsync(decision);
 
         decision.Status.Should().Be(FeedImportDecisionStatus.LinksExtracted);
-        decision.GetCandidates().Should().ContainSingle().Which.Mirrors.Should().ContainSingle().Which.Host.Should().Be("trbt.cc");
+        var candidate = decision.GetCandidates().Should().ContainSingle().Subject;
+        candidate.Mirrors.Should().ContainSingle().Which.Host.Should().Be("trbt.cc");
+        candidate.ManualMirrors.Should().ContainSingle().Which.Url.Should().Be("https://fileq.net/64fmnip01bsj.html");
+        decision.Hosts.Should().Equal("trbt.cc");
         _repository.DidNotReceive().Add(Arg.Any<FeedImportDecision>());
     }
 

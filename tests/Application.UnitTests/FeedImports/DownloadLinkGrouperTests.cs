@@ -1,4 +1,5 @@
 using Application.FeedImports.Analysis;
+using Domain.FeedImports;
 
 namespace Application.UnitTests.FeedImports;
 
@@ -121,5 +122,47 @@ public class DownloadLinkGrouperTests
         var act = () => DownloadLinkGrouper.Group(null!, ArticleTitle);
 
         act.Should().Throw<ArgumentNullException>().WithParameterName("links");
+    }
+
+    [Fact]
+    public void AttachManualMirrors_Should_GiveEachCandidateTheOtherLinksOfItsFile()
+    {
+        var candidates = DownloadLinkGrouper.Group(
+            [Link("https://1fichier.com/?a", "1fichier.com", "Blacksad_T01.cbz"), Link("https://1fichier.com/?b", "1fichier.com", "Blacksad_T02.cbz")],
+            ArticleTitle).Candidates;
+
+        var result = DownloadLinkGrouper.AttachManualMirrors(candidates,
+        [
+            Link("https://fileq.net/a.html", "fileq.net", "Blacksad.T01.cbz"),
+            Link("https://fileq.net/a.html", "fileq.net", "Blacksad.T01.cbz"),
+            Link("https://mega.nz/file/a", "mega.nz", "Blacksad T01.cbz"),
+            Link("https://fileq.net/c.html", "fileq.net", "Blacksad.T03.cbz"),
+        ]);
+
+        result.Select(c => c.ManualMirrors.Select(m => m.Url)).Should().BeEquivalentTo(
+            [["https://fileq.net/a.html", "https://mega.nz/file/a"], Array.Empty<string>()], o => o.WithStrictOrdering());
+        result[0].Mirrors.Should().Equal(candidates[0].Mirrors);
+    }
+
+    [Theory]
+    [InlineData(1, 1)]
+    [InlineData(2, 0)]
+    public void AttachManualMirrors_Should_GiveTheOtherLinksToAnUnnamedCandidate_OnlyWhenItIsAlone(int candidateCount, int expected)
+    {
+        var candidates = Enumerable.Range(0, candidateCount)
+            .Select(i => new DownloadCandidate(ArticleTitle, null, null, [new DownloadMirror($"https://1fichier.com/?{i}", "1fichier.com")]))
+            .ToList();
+
+        var result = DownloadLinkGrouper.AttachManualMirrors(candidates, [Link("https://fileq.net/a.html", "fileq.net", "Blacksad.T03.cbz")]);
+
+        result.Should().AllSatisfy(c => c.ManualMirrors.Should().HaveCount(expected));
+    }
+
+    [Fact]
+    public void AttachManualMirrors_Should_ReturnTheCandidates_WhenThereIsNoOtherLink()
+    {
+        IReadOnlyList<DownloadCandidate> candidates = [new DownloadCandidate(ArticleTitle, null, null, [])];
+
+        DownloadLinkGrouper.AttachManualMirrors(candidates, []).Should().BeSameAs(candidates);
     }
 }

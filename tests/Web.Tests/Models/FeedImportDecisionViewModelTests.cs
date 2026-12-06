@@ -190,6 +190,34 @@ public sealed class FeedImportDecisionViewModelTests
     }
 
     [Fact]
+    public void From_Should_ListManualMirrorsAfterTheOthers_WithoutHostStateNorHostDisplay()
+    {
+        var decision = WithLinks(s_threeHosts with
+        {
+            Mirrors = [s_threeHosts.Mirrors[0]],
+            ManualMirrors = [new DownloadMirror("https://fileq.net/abc.html", "fileq.net")]
+        });
+
+        var viewModel = FeedImportDecisionViewModel.From(decision, hostState: _ => true);
+
+        viewModel.Candidates[0].Mirrors.Select(m => (m.Host, m.IsManual, m.IsHostUp, m.CssClass)).Should().Equal(
+            ("1fichier.com", false, true, "feed-mirror"),
+            ("fileq.net", true, (bool?)null, "feed-mirror is-manual"));
+        viewModel.Candidates[0].Mirrors[1].Tooltip.Should().Contain("by hand");
+        viewModel.HostDisplay.Should().Be("1fichier.com");
+    }
+
+    [Theory]
+    [InlineData(false, "feed-mirror", null)]
+    [InlineData(true, "feed-mirror is-chosen", "Mirror used for the download")]
+    public void Mirror_Should_ShowWhetherItWasUsed(bool isChosen, string cssClass, string? tooltip)
+    {
+        var mirror = new FeedImportMirrorViewModel("https://1fichier.com/?a", "1fichier.com", isChosen);
+
+        (mirror.CssClass, mirror.Tooltip).Should().Be((cssClass, tooltip));
+    }
+
+    [Fact]
     public void From_Should_ExposeAvailableManualActionsAndParsedValues()
     {
         var decision = FeedImportDecision.Create(Guid.CreateVersion7(), 10, "Blacksad - Tome 3", "https://planete-bd.org/10", null).Value!;

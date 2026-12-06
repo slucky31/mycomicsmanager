@@ -29,8 +29,9 @@ d'architecture est documentée dans [ADR-0019](adr/0019-integration-miniflux-deb
      des noms de fichiers différents sont des **livres différents**, chacun avec sa propre décision ;
    - un fichier proposé uniquement sur un hébergeur absent de `FeedImport:AllowedDownloadHosts`
      (fileq.net, frdl.io…) devient une décision `Failed` à l'étape *Link extraction* qui garde ses liens,
-     pour le télécharger à la main depuis la page **Feeds** ; un fichier aussi servi par un hébergeur
-     autorisé n'est pas signalé ;
+     pour le télécharger à la main depuis la page **Feeds** ; quand un hébergeur autorisé sert aussi le
+     fichier, ses autres liens restent sur la carte, en gris et marqués *by hand* (miroirs manuels) :
+     jamais essayés par MCM, ils servent à le télécharger à la main ;
    - chaque livre est comparé aux bibliothèques de l'utilisateur : doublon certain → `SkippedDuplicate`,
      doublon probable ou regroupement ambigu → `AwaitingArbitration`, sinon → `LinksExtracted`.
 5. Le suivi et l'arbitrage se font dans la page **Feeds** (`/feed-imports`) de MCM : déplier une
