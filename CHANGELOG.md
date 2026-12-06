@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [versionize](https://github.com/versionize/versionize) for commit guidelines.
 
+<a name="11.16.1"></a>
+## [11.16.1](https://www.github.com/slucky31/mycomicsmanager/releases/tag/v11.16.1) (2026-12-06)
+
+### 🐛 Bug Fixes
+
+* **feeds:** accept every Debrid-Link domain of an allowed download host ([#1409](https://www.github.com/slucky31/mycomicsmanager/issues/1409)) ([e52e8c2](https://www.github.com/slucky31/mycomicsmanager/commit/e52e8c2b5186d865af24b27bc68ed74463852f74))
+
 <a name="11.16.0"></a>
 ## [11.16.0](https://www.github.com/slucky31/mycomicsmanager/releases/tag/v11.16.0) (2026-12-06)
 
