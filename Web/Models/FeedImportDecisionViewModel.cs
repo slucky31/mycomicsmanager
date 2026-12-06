@@ -248,7 +248,7 @@ public sealed record FeedImportDecisionViewModel(
 
         var when = kind == FeedImportRetryKind.HostDown
             ? "once one of its hosts is back up on Debrid-Link"
-            : string.Create(CultureInfo.InvariantCulture, $"{FeedImportConstants.QuotaRetryDelay.TotalHours:0} h after the failure");
+            : "after the daily reset of the Debrid-Link quotas";
         return string.Create(CultureInfo.InvariantCulture,
             $"{error} Retried automatically {when} (attempt {decision.AutoRetryCount + 1} of {FeedImportConstants.MaxAutoRetries}).");
     }

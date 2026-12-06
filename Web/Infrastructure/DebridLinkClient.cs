@@ -20,6 +20,7 @@ internal sealed class DebridLinkClient(
     private static readonly Uri s_addUri = new("downloader/add", UriKind.Relative);
     private static readonly Uri s_accountUri = new("account/infos", UriKind.Relative);
     private static readonly Uri s_hostsUri = new("downloader/hosts", UriKind.Relative);
+    private static readonly Uri s_limitsUri = new("downloader/limits/all", UriKind.Relative);
 
     public async Task<Result<IReadOnlyList<string>>> GetSupportedDomainsAsync(CancellationToken cancellationToken = default)
     {
@@ -90,6 +91,57 @@ internal sealed class DebridLinkClient(
     // The list also holds streaming sites ("type": "stream"): only the file hosts are kept.
     private static bool IsFileHost(JsonElement host) =>
         !host.TryGetProperty("type", out var type) || type.ValueKind != JsonValueKind.String || type.GetString() == "host";
+
+    // {"usagePercent": {"current": 0, "value": 100}, "nextResetSeconds": {"current": -1, "value": 82251},
+    //  "hosters": [{"name": "katfile", "dayCount": {"current": 0, "value": 50}, "daySize": {"current": 0, "value": 53687091200}}]}
+    // "current" is the part used, "value" the allowed one; nextResetSeconds.value is the time left until the daily reset.
+    public async Task<Result<DebridLinkLimits>> GetLimitsAsync(CancellationToken cancellationToken = default)
+    {
+        var value = await SendAsync(() => new HttpRequestMessage(HttpMethod.Get, s_limitsUri), cancellationToken);
+        if (value.IsFailure)
+        {
+            return value.Error!;
+        }
+
+        return value.Value.ValueKind == JsonValueKind.Object ? ToLimits(value.Value) : FeedImportError.DebridLinkUnavailable;
+    }
+
+    internal static DebridLinkLimits ToLimits(JsonElement limits)
+    {
+        var usage = ReadUsage(limits, "usagePercent");
+        var isAccountQuotaReached = usage is { Allowed: > 0 } percent && percent.Used >= percent.Allowed;
+        TimeSpan? nextReset = ReadUsage(limits, "nextResetSeconds") is { Allowed: > 0 } reset ? TimeSpan.FromSeconds(reset.Allowed) : null;
+        IReadOnlyList<DebridLinkHostLimit> hosts = limits.TryGetProperty("hosters", out var hosters) && hosters.ValueKind == JsonValueKind.Array
+            ? hosters.EnumerateArray().Select(ToHostLimit).OfType<DebridLinkHostLimit>().ToList()
+            : [];
+        return new DebridLinkLimits(isAccountQuotaReached, nextReset, hosts);
+    }
+
+    private static DebridLinkHostLimit? ToHostLimit(JsonElement host)
+    {
+        if (host.ValueKind != JsonValueKind.Object ||
+            !host.TryGetProperty("name", out var nameElement) || nameElement.ValueKind != JsonValueKind.String ||
+            nameElement.GetString() is not { Length: > 0 } name)
+        {
+            return null;
+        }
+
+        var files = ReadUsage(host, "dayCount");
+        var bytes = ReadUsage(host, "daySize");
+        return new DebridLinkHostLimit(name, files?.Used ?? 0, files?.Allowed ?? 0, bytes?.Used ?? 0, bytes?.Allowed ?? 0);
+    }
+
+    private static (long Used, long Allowed)? ReadUsage(JsonElement parent, string property) =>
+        parent.TryGetProperty(property, out var usage) && usage.ValueKind == JsonValueKind.Object &&
+        TryReadInt64(usage, "current", out var used) && TryReadInt64(usage, "value", out var allowed)
+            ? (used, allowed)
+            : null;
+
+    private static bool TryReadInt64(JsonElement parent, string property, out long value)
+    {
+        value = 0;
+        return parent.TryGetProperty(property, out var element) && element.ValueKind == JsonValueKind.Number && element.TryGetInt64(out value);
+    }
 
     public async Task<Result> CheckAccountAsync(CancellationToken cancellationToken = default)
     {

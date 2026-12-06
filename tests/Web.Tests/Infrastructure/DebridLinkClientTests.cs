@@ -177,6 +177,59 @@ public sealed class DebridLinkClientTests
     }
 
     [Fact]
+    public async Task GetLimitsAsync_Should_ReadTheQuotasWithTheKey()
+    {
+        var (client, handler, httpClient) = Build(_ => Json("""
+            {"success":true,"value":{
+              "usagePercent":{"current":12,"value":100},
+              "nextResetSeconds":{"current":-1,"value":82251},
+              "hosters":[
+                {"name":"katfile","displayName":"Katfile","daySize":{"current":1024,"value":53687091200},"dayCount":{"current":50,"value":50}},
+                {"name":"nolimit"},
+                {"displayName":"No name","dayCount":{"current":0,"value":5}},
+                {"name":"text","dayCount":{"current":"0","value":5}},
+                "garbage"
+              ]}}
+            """));
+        using var _ = httpClient;
+
+        var result = await client.GetLimitsAsync(TestContext.Current.CancellationToken);
+
+        result.Value.Should().BeEquivalentTo(new DebridLinkLimits(false, TimeSpan.FromSeconds(82251),
+        [
+            new DebridLinkHostLimit("katfile", 50, 50, 1024, 53687091200),
+            new DebridLinkHostLimit("nolimit", 0, 0, 0, 0),
+            new DebridLinkHostLimit("text", 0, 0, 0, 0)
+        ]));
+        handler.Requests.Should().ContainSingle().Which.Should().Be("GET /api/v2/downloader/limits/all");
+        handler.Authorizations.Should().ContainSingle().Which.Should().Be("Bearer secret");
+    }
+
+    [Fact]
+    public async Task GetLimitsAsync_Should_SayTheAccountQuotaIsReached_WhenItsUsageIsFull()
+    {
+        var (client, _, httpClient) = Build(_ => Json("""{"success":true,"value":{"usagePercent":{"current":100,"value":100},"hosters":{}}}"""));
+        using var _ = httpClient;
+
+        var result = await client.GetLimitsAsync(TestContext.Current.CancellationToken);
+
+        result.Value.Should().BeEquivalentTo(new DebridLinkLimits(true, null, []));
+    }
+
+    [Theory]
+    [InlineData("""{"success":true,"value":[]}""")]
+    [InlineData("""{"success":false,"error":"badToken"}""")]
+    public async Task GetLimitsAsync_Should_Fail_WhenTheQuotasCannotBeRead(string body)
+    {
+        var (client, _, httpClient) = Build(_ => Json(body));
+        using var _ = httpClient;
+
+        var result = await client.GetLimitsAsync(TestContext.Current.CancellationToken);
+
+        result.IsFailure.Should().BeTrue();
+    }
+
+    [Fact]
     public async Task GetHostsAsync_Should_ReturnUnavailable_WhenTheValueIsNotAList()
     {
         var (client, _, httpClient) = Build(_ => Json("""{"success":true,"value":{}}"""));

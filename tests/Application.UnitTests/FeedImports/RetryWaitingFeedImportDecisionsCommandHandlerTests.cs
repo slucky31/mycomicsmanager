@@ -34,14 +34,24 @@ public class RetryWaitingFeedImportDecisionsCommandHandlerTests
         _debridLink.GetHostsAsync(Arg.Any<CancellationToken>())
             .Returns(Result.Success<IReadOnlyList<DebridLinkHost>>([new DebridLinkHost("ddl", isUp, ["ddl.to", "ddownload.com"])]));
 
-    private static FeedImportDecision Failed(string step, string message)
+    private static FeedImportDecision Failed(string step, string message, TimeSpan? ago = null)
     {
         var decision = FeedImportDecision.Create(s_userId, 9, "Blacksad - Tome 3", "https://planete-bd.org/b3", null).Value!;
         decision.RecordLinks([s_candidate], new ParsedComicTitle("Blacksad", null, 3), "1 link", FeedImportDecidedBy.Auto);
         decision.StartDownload();
-        decision.Fail(step, message);
+        decision.Fail(step, message, new FixedTimeProvider(DateTimeOffset.UtcNow - (ago ?? TimeSpan.Zero)));
         return decision;
     }
+
+    private sealed class FixedTimeProvider(DateTimeOffset utcNow) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => utcNow;
+    }
+
+    // The quotas were reset an hour ago (the next reset is in 23 h).
+    private void GivenQuotasResetAnHourAgo() =>
+        _debridLink.GetLimitsAsync(Arg.Any<CancellationToken>())
+            .Returns(Result.Success(new DebridLinkLimits(false, TimeSpan.FromHours(23), [])));
 
     private void GivenFailed(params FeedImportDecision[] decisions) =>
         _repository.GetByStatusAsync(s_userId, FeedImportDecisionStatus.Failed, Arg.Any<CancellationToken>()).Returns(decisions);
@@ -86,6 +96,33 @@ public class RetryWaitingFeedImportDecisionsCommandHandlerTests
         await HandleAsync(FeedImportDecidedBy.Auto);
 
         await _debridLink.DidNotReceive().GetHostsAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_Should_RetryAQuotaFailure_WhenTheQuotasWereResetSince()
+    {
+        GivenQuotasResetAnHourAgo();
+        var beforeReset = Failed("Download", "Debrid-Link quota reached for this host. (ddl.to)", TimeSpan.FromHours(2));
+        var afterReset = Failed("Download", "Debrid-Link quota reached.", TimeSpan.FromMinutes(30));
+        GivenFailed(beforeReset, afterReset);
+
+        var result = await HandleAsync(FeedImportDecidedBy.Auto);
+
+        result.Value.Should().ContainSingle().Which.Id.Should().Be(beforeReset.Id);
+        beforeReset.AutoRetryCount.Should().Be(1);
+        afterReset.Status.Should().Be(FeedImportDecisionStatus.Failed);
+    }
+
+    [Fact]
+    public async Task Handle_Should_WaitTheQuotaDelay_WhenTheQuotasAreUnavailable()
+    {
+        _debridLink.GetLimitsAsync(Arg.Any<CancellationToken>())
+            .Returns(Result.Failure<DebridLinkLimits>(FeedImportError.DebridLinkUnavailable));
+        GivenFailed(Failed("Download", "Debrid-Link quota reached.", TimeSpan.FromHours(2)));
+
+        var result = await HandleAsync(FeedImportDecidedBy.Auto);
+
+        result.Value.Should().BeEmpty();
     }
 
     [Fact]
