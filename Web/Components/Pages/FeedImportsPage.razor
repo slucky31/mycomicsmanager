@@ -164,20 +164,25 @@
                     <div class="feed-mirrors">
                         @foreach (var mirror in candidate.Mirrors)
                         {
-                            <a class="@mirror.CssClass" href="@mirror.Url"
-                               target="_blank" rel="noopener noreferrer nofollow"
-                               title="@mirror.Tooltip">
-                                <MudIcon Icon="@(mirror.IsChosen ? Icons.Material.Filled.CheckCircle : Icons.Material.Filled.OpenInNew)" Size="Size.Small" />
-                                @if (mirror.IsHostUp is { } isUp)
-                                {
-                                    <span class="@($"host-dot {(isUp ? "up" : "down")}")" role="img" aria-label="@(isUp ? "Up on Debrid-Link" : "Down on Debrid-Link")"></span>
-                                }
-                                @mirror.Host
-                                @if (mirror.IsManual)
-                                {
-                                    <span class="feed-mirror-note">by hand</span>
-                                }
-                            </a>
+                            <span class="feed-mirror-item">
+                                <a class="@mirror.CssClass" href="@mirror.Url"
+                                   target="_blank" rel="noopener noreferrer nofollow"
+                                   title="@mirror.Tooltip">
+                                    <MudIcon Icon="@(mirror.IsChosen ? Icons.Material.Filled.CheckCircle : Icons.Material.Filled.OpenInNew)" Size="Size.Small" />
+                                    @if (mirror.IsHostUp is { } isUp)
+                                    {
+                                        <span class="@($"host-dot {(isUp ? "up" : "down")}")" role="img" aria-label="@(isUp ? "Up on Debrid-Link" : "Down on Debrid-Link")"></span>
+                                    }
+                                    @mirror.Host
+                                    @if (mirror.IsManual)
+                                    {
+                                        <span class="feed-mirror-note">by hand</span>
+                                    }
+                                </a>
+                                @* Copied in the browser (feedImports.js): Safari allows a copy only during the click itself. *@
+                                <MudIconButton Icon="@Icons.Material.Outlined.ContentCopy" Size="Size.Small" Class="feed-copy-link"
+                                               data-copy-link="@mirror.Url" aria-label="Copy the link" title="Copy the link" />
+                            </span>
                         }
                     </div>
                 </div>

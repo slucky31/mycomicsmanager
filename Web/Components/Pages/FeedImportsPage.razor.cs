@@ -37,6 +37,9 @@ public partial class FeedImportsPage : IAsyncDisposable
     [Inject] private IJSRuntime JS { get; set; } = default!;
 
     private readonly CancellationTokenSource _disposeCts = new();
+    // feedImports.js: brings a card back on screen and copies the links of the files.
+    private IJSObjectReference? _module;
+    private DotNetObjectReference<FeedImportsPage>? _dotNetRef;
     private FeedImportFilter _filter = FeedImportFilter.All;
     private string? _searchTerm;
     // The host of the links shown (FeedImportConstants.NoHost: the decisions without link); all of them when null.
@@ -102,6 +105,64 @@ public partial class FeedImportsPage : IAsyncDisposable
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (firstRender)
+        {
+            await WatchCopyLinksAsync();
+        }
+
+        await ScrollToCardAsync();
+    }
+
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Usage", "BL0016", Justification = "Both callers run it inside a try that catches the JSException.")]
+    private async Task<IJSObjectReference> GetModuleAsync()
+    {
+        if (_module is null)
+        {
+            var module = await JS.InvokeAsync<IJSObjectReference>("import", _disposeCts.Token, AppVersion.Versioned("./js/feedImports.js"));
+            _module = module;
+        }
+
+        return _module;
+    }
+
+    // The buttons "Copy the link" of the files: the browser copies, then calls OnLinkCopied.
+    private async Task WatchCopyLinksAsync()
+    {
+        var dotNetRef = DotNetObjectReference.Create(this);
+        try
+        {
+            var module = await GetModuleAsync();
+            await module.InvokeVoidAsync("watchCopyLinks", _disposeCts.Token, dotNetRef);
+            _dotNetRef = dotNetRef;
+        }
+        catch (OperationCanceledException)
+        {
+            // Page left while rendering.
+            dotNetRef.Dispose();
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException)
+        {
+            dotNetRef.Dispose();
+            Logger.LogWarning(ex, "FeedImports: unable to watch the buttons that copy the links");
+        }
+    }
+
+    [JSInvokable]
+    public void OnLinkCopied(bool copied)
+    {
+        if (copied)
+        {
+            Snackbar.Add("Link copied.", Severity.Success);
+        }
+        else
+        {
+            Logger.LogWarning("FeedImports: the browser refused to copy a link");
+            Snackbar.Add("Unable to copy the link.", Severity.Error);
+        }
+    }
+
+    private async Task ScrollToCardAsync()
+    {
         if (_scrollToId is not { } id || _isLoading)
         {
             return;
@@ -115,9 +176,8 @@ public partial class FeedImportsPage : IAsyncDisposable
 
         try
         {
-            var module = await JS.InvokeAsync<IJSObjectReference>("import", _disposeCts.Token, AppVersion.Versioned("./js/feedImports.js"));
+            var module = await GetModuleAsync();
             await module.InvokeVoidAsync("scrollToCard", _disposeCts.Token, CardId(id));
-            await module.DisposeAsync();
             _scrollToId = null;
         }
         catch (OperationCanceledException)
@@ -585,6 +645,20 @@ public partial class FeedImportsPage : IAsyncDisposable
         StateService.Save(new FeedImportsPageState(_filter, _host, _searchTerm, _page, _selectedId, _anchorId));
         await _disposeCts.CancelAsync();
         _disposeCts.Dispose();
+        if (_module is not null)
+        {
+            try
+            {
+                await _module.InvokeVoidAsync("unwatchCopyLinks", CancellationToken.None);
+                await _module.DisposeAsync();
+            }
+            catch (Exception ex) when (ex is JSException or JSDisconnectedException)
+            {
+                // Circuit gone: the browser page went with it.
+            }
+        }
+
+        _dotNetRef?.Dispose();
     }
 
     private sealed class CorrectionForm(Guid decisionId)

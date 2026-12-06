@@ -33,11 +33,12 @@ public sealed class FeedImportsComponentTests
     }
 
     private static async Task<(BunitContext Ctx, IRenderedComponent<FeedImportsPage> Cut, ISnackbar Snackbar)> RenderAsync(
-        IFeedImportService service, IDialogService? dialogService = null, FeedImportsStateService? state = null)
+        IFeedImportService service, IDialogService? dialogService = null, FeedImportsStateService? state = null, Action<BunitJSInterop>? setupJs = null)
     {
         var snackbar = Substitute.For<ISnackbar>();
         var ctx = new BunitContext();
         ctx.JSInterop.Mode = JSRuntimeMode.Loose;
+        setupJs?.Invoke(ctx.JSInterop);
         ctx.Services.AddMudServices();
         ctx.Services.AddSingleton(service);
         ctx.Services.AddSingleton(snackbar);
@@ -843,5 +844,59 @@ public sealed class FeedImportsComponentTests
         await cut.FindAll("button").Where(b => b.TextContent.Contains("Keep this link", StringComparison.Ordinal)).ElementAt(1).ClickAsync(new());
 
         await service.Received(1).ResolveArbitrationAsync(decision.Id, FeedImportArbitrationAction.KeepCandidate, 1, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Detail_Should_ShowACopyButtonNextToEachLink_AndWatchItsClicks()
+    {
+        var decision = CreateProbableDuplicate();
+        var service = CreateService();
+        service.GetDecisionsAsync(Arg.Any<FeedImportDecisionStatus?>(), Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Success<FeedImportDecisionPageViewModel>(new FeedImportDecisionPageViewModel([decision], 1)));
+
+        var (ctx, cut, _) = await RenderAsync(service);
+        await using var _ = ctx;
+        await cut.WaitForAssertionAsync(() => cut.Markup.Should().Contain("Blacksad - Tome 3"));
+        await cut.FindAll(".feed-card-main")[0].ClickAsync(new());
+
+        var button = cut.Find(".feed-mirror-item button[aria-label='Copy the link']");
+        button.GetAttribute("data-copy-link").Should().Be("https://1fichier.com/?a");
+        ctx.JSInterop.VerifyInvoke("watchCopyLinks").Arguments.Should().ContainSingle()
+            .Which.Should().BeOfType<DotNetObjectReference<FeedImportsPage>>();
+    }
+
+    [Theory]
+    [InlineData(true, "Link copied.", Severity.Success)]
+    [InlineData(false, "Unable to copy the link.", Severity.Error)]
+    public async Task OnLinkCopied_Should_SayWhetherTheLinkWasCopied(bool copied, string message, Severity severity)
+    {
+        var (ctx, cut, snackbar) = await RenderAsync(CreateService());
+        await using var _ = ctx;
+
+        await cut.InvokeAsync(() => cut.Instance.OnLinkCopied(copied));
+
+        snackbar.Received(1).Add(message, severity, Arg.Any<Action<SnackbarOptions>>(), Arg.Any<string>());
+    }
+
+    [Fact]
+    public async Task DisposeAsync_Should_StopWatchingTheCopyButtons()
+    {
+        var (ctx, cut, _) = await RenderAsync(CreateService());
+        await cut.WaitForAssertionAsync(() => ctx.JSInterop.VerifyInvoke("watchCopyLinks"));
+
+        await ctx.DisposeAsync();
+
+        ctx.JSInterop.VerifyInvoke("unwatchCopyLinks");
+    }
+
+    [Fact]
+    public async Task OnAfterRenderAsync_Should_KeepThePage_WhenTheCopyButtonsCannotBeWatched()
+    {
+        var (ctx, cut, _) = await RenderAsync(CreateService(), setupJs: js => js.SetupModule(AppVersion.Versioned("./js/feedImports.js"))
+            .SetupVoid("watchCopyLinks", _ => true).SetException(new JSException("No clipboard")));
+        await using var _ = ctx;
+
+        await cut.WaitForAssertionAsync(() => cut.Markup.Should().Contain("Blacksad T3"));
+        ctx.JSInterop.Invocations.Should().ContainSingle(i => i.Identifier == "watchCopyLinks");
     }
 }
