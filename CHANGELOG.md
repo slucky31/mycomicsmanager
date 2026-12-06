@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [versionize](https://github.com/versionize/versionize) for commit guidelines.
 
+<a name="11.12.10"></a>
+## [11.12.10](https://www.github.com/slucky31/mycomicsmanager/releases/tag/v11.12.10) (2026-12-05)
+
+### 🐛 Bug Fixes
+
+* **docker:** refresh the apk upgrade layer every day ([#1399](https://www.github.com/slucky31/mycomicsmanager/issues/1399)) ([c097976](https://www.github.com/slucky31/mycomicsmanager/commit/c0979761bfb6032abee2a50d35cc02461a1c2002))
+
 <a name="11.12.9"></a>
 ## [11.12.9](https://www.github.com/slucky31/mycomicsmanager/releases/tag/v11.12.9) (2026-12-01)
 
