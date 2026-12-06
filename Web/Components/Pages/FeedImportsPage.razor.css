@@ -494,6 +494,24 @@
     font-weight: 500;
 }
 
+/* The link of a file and its "Copy the link" button, kept together when the mirrors wrap. */
+.feed-mirror-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+}
+
+/* Full touch target, without making the line of the mirrors taller. */
+::deep .feed-copy-link {
+    margin: calc(-1 * var(--mcm-space-1)) 0;
+    color: var(--mcm-text-secondary);
+}
+
+/* Its icon fills more of its box than the "open" icon of the link: a size down to look the same. */
+::deep .feed-copy-link .mud-icon-root {
+    font-size: var(--mcm-font-subtitle);
+}
+
 /* State of the host on Debrid-Link (#1318): the label says it for screen readers. */
 .host-dot {
     width: 8px;
