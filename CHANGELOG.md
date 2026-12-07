@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [versionize](https://github.com/versionize/versionize) for commit guidelines.
 
+<a name="11.18.1"></a>
+## [11.18.1](https://www.github.com/slucky31/mycomicsmanager/releases/tag/v11.18.1) (2026-12-07)
+
+### 🐛 Bug Fixes
+
+* **feeds:** run free downloads on their own Hangfire queue and read the host message ([#1417](https://www.github.com/slucky31/mycomicsmanager/issues/1417)) ([cc4f01b](https://www.github.com/slucky31/mycomicsmanager/commit/cc4f01b5473886b00a0bfd7c504a94d57c624c72))
+
 <a name="11.18.0"></a>
 ## [11.18.0](https://www.github.com/slucky31/mycomicsmanager/releases/tag/v11.18.0) (2026-12-06)
 
