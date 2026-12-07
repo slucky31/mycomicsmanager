@@ -98,21 +98,27 @@ public sealed class DownloadFeedImportDecisionCommandHandler(
             return saved.Error!;
         }
 
+        return await DownloadAndDepositAsync(decision, candidate, library.Value!, cancellationToken);
+    }
+
+    private async Task<Result> DownloadAndDepositAsync(
+        FeedImportDecision decision, DownloadCandidate candidate, Library library, CancellationToken cancellationToken)
+    {
         var refusedFreeMirrors = new List<DownloadMirror>();
         var download = await DownloadFromMirrorsAsync(decision, candidate, refusedFreeMirrors, cancellationToken);
-        if (download.IsFailure && refusedFreeMirrors.Count > 0)
+        if (download.IsSuccess)
+        {
+            return await DepositAsync(decision, library, download.Value!, cancellationToken);
+        }
+
+        if (refusedFreeMirrors.Count > 0)
         {
             return await QueueFreeDownloadAsync(decision, refusedFreeMirrors, cancellationToken);
         }
 
-        if (download.IsFailure)
-        {
-            // Every mirror on a host down: the sync retries the decision once one is back up (FeedImportRetryKind.HostDown).
-            var step = download.Error!.Code == FeedImportError.DebridLinkHostDown.Code ? HostDownStep : DownloadStep;
-            return await FailAsync(decision, step, download.Error.Description ?? download.Error.Code, cancellationToken);
-        }
-
-        return await DepositAsync(decision, library.Value!, download.Value!, cancellationToken);
+        // Every mirror on a host down: the sync retries the decision once one is back up (FeedImportRetryKind.HostDown).
+        var step = download.Error!.Code == FeedImportError.DebridLinkHostDown.Code ? HostDownStep : DownloadStep;
+        return await FailAsync(decision, step, download.Error.Description ?? download.Error.Code, cancellationToken);
     }
 
     // Job of the free download queue: the decision was left Downloading by the Debrid-Link job.
