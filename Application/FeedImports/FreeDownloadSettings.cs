@@ -15,4 +15,8 @@ public class FreeDownloadSettings
 
     // Delay the host asks between two free downloads, counted from the end of the previous one.
     public TimeSpan MinInterval { get; set; } = TimeSpan.FromMinutes(3);
+
+    // When the host asks to wait before the next download ("You have to wait 2 minutes"), MCM waits and tries once
+    // more if the wait is not longer than this; otherwise the decision waits for the quota reset (FEED429F).
+    public TimeSpan MaxHostWait { get; set; } = TimeSpan.FromMinutes(15);
 }

@@ -107,6 +107,51 @@ public class FreeDownloadPageTests
         form.Value!.WaitSeconds.Should().Be(0);
     }
 
+    [Theory]
+    [InlineData("You have to wait 2 minutes, 30 seconds till next download", 0, 2, 30)]
+    [InlineData("You have to wait 45 seconds till next download", 0, 0, 45)]
+    [InlineData("You have to wait 1 hour, 5 minutes till next download", 1, 5, 0)]
+    public void ReadRefusal_Should_ReturnTheWait_WhenTheHostAsksToWait(string message, int hours, int minutes, int seconds)
+    {
+        var refusal = FreeDownloadPage.ReadRefusal($"<html><body><div class=\"err\">{message}</div></body></html>");
+
+        refusal.Wait.Should().Be(new TimeSpan(hours, minutes, seconds));
+        refusal.IsLimit.Should().BeFalse();
+        refusal.Message.Should().Be(message);
+    }
+
+    [Fact]
+    public void ReadRefusal_Should_ReturnTheLimit_WhenTheDailyLimitIsReached()
+    {
+        var refusal = FreeDownloadPage.ReadRefusal("<p>Sorry. You have reached the download-limit: 5000 Mb for last 1 days</p>");
+
+        refusal.IsLimit.Should().BeTrue();
+        refusal.Wait.Should().BeNull();
+        refusal.Message.Should().Be("Sorry. You have reached the download-limit: 5000 Mb for last 1 days");
+    }
+
+    [Fact]
+    public void ReadRefusal_Should_FindNothing_WhenThePageHasNoMessage()
+    {
+        var refusal = FreeDownloadPage.ReadRefusal(StartPage + "<script>var e = 'download-limit';</script>");
+
+        refusal.Should().Be(new FreeDownloadRefusal(null, false, null));
+    }
+
+    [Fact]
+    public void ReadRefusal_Should_ShortenTheMessage_WhenItIsLong()
+    {
+        var refusal = FreeDownloadPage.ReadRefusal($"<div class=\"alert\">{new string('x', 300)}</div>");
+
+        refusal.Message.Should().HaveLength(200);
+    }
+
+    [Fact]
+    public void ReadRefusal_Should_IgnoreAWaitOfZero_WhenTheHostSaysSo()
+    {
+        FreeDownloadPage.ReadRefusal("<div class=\"err\">You have to wait 0 seconds till next download</div>").Wait.Should().BeNull();
+    }
+
     [Fact]
     public void HasCaptcha_Should_IgnoreTheCaptchaStyles_WhenNoCaptchaIsShown()
     {

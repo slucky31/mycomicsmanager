@@ -219,11 +219,52 @@ public sealed class FreeDownloadClientTests
     }
 
     [Fact]
-    public async Task ResolveAsync_Should_NotHoldTheHost_WhenNoLinkWasHandedOut()
+    public async Task ResolveAsync_Should_HoldTheHost_WhenTheLinkWasAskedButNotGiven()
     {
         await ResolveAsync(s_pageUrl, Page(StartPage), Page(CountdownPage), Page("<p>Skipped countdown</p>"));
 
-        _throttle.WaitBefore("dailyuploads.net").Should().Be(TimeSpan.Zero);
+        _throttle.WaitBefore("dailyuploads.net").Should().BeCloseTo(_settings.MinInterval, TimeSpan.FromSeconds(5));
+    }
+
+    [Fact]
+    public async Task ResolveAsync_Should_TryAgainAfterTheWait_WhenTheHostAsksToWait()
+    {
+        var (result, handler) = await ResolveAsync(s_pageUrl,
+            Page(StartPage), Page(CountdownPage), Page("<div class=\"err\">You have to wait 1 minute, 30 seconds till next download</div>"),
+            Page(StartPage), Page(CountdownPage), Redirect(s_fileUrl.ToString()));
+
+        result.Value!.DownloadUrl.Should().Be(s_fileUrl);
+        handler.Requests.Should().HaveCount(6);
+        _timeProvider.Delays.Should().Contain(TimeSpan.FromSeconds(90) + FreeDownloadClient.WaitMargin);
+    }
+
+    [Fact]
+    public async Task ResolveAsync_Should_ReturnTheLimit_WhenTheHostAsksToWaitLongerThanTheMaximum()
+    {
+        var (result, handler) = await ResolveAsync(s_pageUrl,
+            Page(StartPage), Page("<div class=\"err\">You have to wait 5 hours till next download</div>"));
+
+        result.Error!.Code.Should().Be(FeedImportError.FreeDownloadLimit.Code);
+        result.Error.Description.Should().Be("Free download limit of the host reached. (You have to wait 5 hours till next download)");
+        handler.Requests.Should().HaveCount(2);
+    }
+
+    [Fact]
+    public async Task ResolveAsync_Should_ReturnTheLimit_WhenTheDailyLimitIsReached()
+    {
+        var (result, _) = await ResolveAsync(s_pageUrl,
+            Page("<p>You have reached the download-limit: 5000 Mb for last 1 days</p>"));
+
+        result.Error!.Description.Should().Be("Free download limit of the host reached. (You have reached the download-limit: 5000 Mb for last 1 days)");
+    }
+
+    [Fact]
+    public async Task ResolveAsync_Should_KeepTheMessageOfTheHost_WhenItShowsNoLink()
+    {
+        var (result, _) = await ResolveAsync(s_pageUrl,
+            Page(StartPage), Page(CountdownPage), Page("<div class=\"alert alert-danger\">Expired download session</div>"));
+
+        result.Error!.Description.Should().Be("The free download page of the host could not be followed. (no download link, HTTP 200) Host: Expired download session");
     }
 
     private sealed record SentRequest(HttpMethod Method, string? Cookie, string? Body, Uri? Referrer);

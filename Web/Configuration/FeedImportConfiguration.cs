@@ -102,8 +102,10 @@ public static class FeedImportConfiguration
             .Bind(configuration.GetSection("FreeDownload"))
             .Validate(cfg => cfg.MaxWait > TimeSpan.Zero, "FreeDownload:MaxWait must be positive")
             .Validate(cfg => cfg.MinInterval >= TimeSpan.Zero, "FreeDownload:MinInterval must not be negative")
+            .Validate(cfg => cfg.MaxHostWait >= TimeSpan.Zero, "FreeDownload:MaxHostWait must not be negative")
             .ValidateOnStart();
         services.AddSingleton<FreeDownloadThrottle>();
+        services.AddScoped<IFreeDownloadQueue, FreeDownloadQueue>();
         services.AddHttpClient<IFreeDownloadClient, FreeDownloadClient>(client =>
         {
             client.DefaultRequestHeaders.Add("User-Agent", BrowserUserAgent);

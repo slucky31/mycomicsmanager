@@ -33,6 +33,7 @@ public class DownloadFeedImportDecisionCommandHandlerTests
     private readonly IDebridLinkClient _debridLink = Substitute.For<IDebridLinkClient>();
     private readonly IFeedImportFileDownloader _downloader = Substitute.For<IFeedImportFileDownloader>();
     private readonly IFreeDownloadClient _freeDownload = Substitute.For<IFreeDownloadClient>();
+    private readonly IFreeDownloadQueue _freeQueue = Substitute.For<IFreeDownloadQueue>();
     private readonly ILibraryReadService _libraryReadService = Substitute.For<ILibraryReadService>();
     private readonly ICommandHandler<CreateLibraryCommand, Library> _createLibrary = Substitute.For<ICommandHandler<CreateLibraryCommand, Library>>();
     private readonly IImportDirectoryStorage _storage = Substitute.For<IImportDirectoryStorage>();
@@ -76,7 +77,7 @@ public class DownloadFeedImportDecisionCommandHandlerTests
         _handler = new DownloadFeedImportDecisionCommandHandler(
             _repository,
             _unitOfWork,
-            new FeedImportDownloadServices(_debridLink, _downloader, _freeDownload),
+            new FeedImportDownloadServices(_debridLink, _downloader, _freeDownload, _freeQueue),
             new FeedImportDepositServices(_libraryReadService, _createLibrary, _storage, _createImportJob, _enqueuer, _autoRetryDownloads),
             new FeedImportDownloadOptions(Options.Create(_feedImportSettings), Options.Create(_debridLinkSettings), Options.Create(_importSettings), Options.Create(_freeDownloadSettings)),
             NullLogger<DownloadFeedImportDecisionCommandHandler>.Instance, TimeProvider.System);
@@ -223,15 +224,53 @@ public class DownloadFeedImportDecisionCommandHandlerTests
         _debridLink.UnlockAsync(url, Arg.Any<CancellationToken>()).Returns(Result.Failure<DebridLinkFile>(
             new TError(FeedImportError.DebridLinkHostNotSupported.Code, $"{FeedImportError.DebridLinkHostNotSupported.Description} (notDebrid)")));
 
+    private Task<Result> HandleFreeDownloadAsync(FeedImportDecision decision) =>
+        _handler.Handle(new DownloadFeedImportDecisionCommand(decision.Id, FreeDownload: true), TestContext.Current.CancellationToken);
+
+    // A decision Debrid-Link refused, left Downloading for the free download queue.
+    private async Task<FeedImportDecision> GivenQueuedFreeDownloadAsync(string url = DailyUploadsUrl)
+    {
+        GivenDebridLinkRefuses(url);
+        var decision = GivenSingleMirrorDecision(url, "dailyuploads.net");
+        await HandleAsync(decision);
+        return decision;
+    }
+
+    private void GivenFreeLink(Result<DebridLinkFile> link) =>
+        _freeDownload.ResolveAsync(Arg.Any<Uri>(), Arg.Any<CancellationToken>()).Returns(link);
+
     [Fact]
-    public async Task Handle_Should_DownloadThroughTheFreeDownloadPage_WhenDebridLinkRefusesAFreeDownloadHostLink()
+    public async Task Handle_Should_QueueTheFreeDownload_WhenDebridLinkRefusesAFreeDownloadHostLink()
+    {
+        var decision = await GivenQueuedFreeDownloadAsync();
+
+        decision.Status.Should().Be(FeedImportDecisionStatus.Downloading);
+        decision.Events.Should().Contain(e => e.Description == "Free download queued (dailyuploads.net).");
+        _freeQueue.Received(1).Enqueue(decision.Id);
+        await _freeDownload.DidNotReceive().ResolveAsync(Arg.Any<Uri>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_Should_ReturnTheSaveError_AndNotQueue_WhenTheHandOverCannotBeSaved()
     {
         GivenDebridLinkRefuses(DailyUploadsUrl);
-        _freeDownload.ResolveAsync(new Uri(DailyUploadsUrl), Arg.Any<CancellationToken>())
-            .Returns(Result.Success(new DebridLinkFile("Blacksad T03.cbz", null, s_freeDownloadUrl)));
         var decision = GivenSingleMirrorDecision(DailyUploadsUrl, "dailyuploads.net");
+        _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>())
+            .Returns(Result.Success<int>(1), Result.Success<int>(1), Result.Failure<int>(PersistenceError.ConcurrencyConflict));
 
         var result = await HandleAsync(decision);
+
+        result.Error.Should().Be(PersistenceError.ConcurrencyConflict);
+        _freeQueue.DidNotReceiveWithAnyArgs().Enqueue(default);
+    }
+
+    [Fact]
+    public async Task Handle_Should_DownloadThroughTheFreeDownloadPage_WhenRunFromTheFreeDownloadQueue()
+    {
+        var decision = await GivenQueuedFreeDownloadAsync();
+        GivenFreeLink(Result.Success(new DebridLinkFile("Blacksad T03.cbz", null, s_freeDownloadUrl)));
+
+        var result = await HandleFreeDownloadAsync(decision);
 
         result.IsSuccess.Should().BeTrue();
         decision.Status.Should().Be(FeedImportDecisionStatus.Downloaded);
@@ -243,30 +282,81 @@ public class DownloadFeedImportDecisionCommandHandlerTests
     [Fact]
     public async Task Handle_Should_FailWithoutWaitingForTheHost_WhenTheFreeDownloadPageAsksForACaptcha()
     {
-        GivenDebridLinkRefuses(DailyUploadsUrl);
-        _freeDownload.ResolveAsync(Arg.Any<Uri>(), Arg.Any<CancellationToken>())
-            .Returns(Result.Failure<DebridLinkFile>(FeedImportError.FreeDownloadCaptcha));
-        var decision = GivenSingleMirrorDecision(DailyUploadsUrl, "dailyuploads.net");
+        var decision = await GivenQueuedFreeDownloadAsync();
+        GivenFreeLink(Result.Failure<DebridLinkFile>(FeedImportError.FreeDownloadCaptcha));
 
-        await HandleAsync(decision);
+        await HandleFreeDownloadAsync(decision);
 
         decision.Status.Should().Be(FeedImportDecisionStatus.Failed);
         decision.ErrorMessage.Should().Be(FeedImportError.FreeDownloadCaptcha.Description);
         decision.RetryKind.Should().Be(FeedImportRetryKind.None);
         await _downloader.DidNotReceive().DownloadAsync(Arg.Any<Uri>(), Arg.Any<long>(), Arg.Any<CancellationToken>());
+        _freeDownload.DidNotReceiveWithAnyArgs().NoteDownloadEnded(default!);
     }
 
     [Fact]
-    public async Task Handle_Should_NotFollowTheFreeDownloadPage_WhenTheRefusedHostIsNotAFreeDownloadHost()
+    public async Task Handle_Should_WaitForTheQuotaReset_WhenTheFreeDownloadLimitIsReached()
     {
-        GivenDebridLinkRefuses(RapidgatorUrl);
-        var decision = GivenSingleMirrorDecision(RapidgatorUrl, "rapidgator.net");
+        var decision = await GivenQueuedFreeDownloadAsync();
+        GivenFreeLink(Result.Failure<DebridLinkFile>(FeedImportError.FreeDownloadLimit));
 
-        await HandleAsync(decision);
+        await HandleFreeDownloadAsync(decision);
 
-        decision.ErrorMessage.Should().Be("Host not supported by Debrid-Link. (notDebrid)");
+        decision.RetryKind.Should().Be(FeedImportRetryKind.Quota);
+    }
+
+    [Fact]
+    public async Task Handle_Should_DoNothing_WhenTheQueuedDecisionIsNoLongerDownloading()
+    {
+        var decision = await GivenQueuedFreeDownloadAsync();
+        decision.Fail(DownloadFeedImportDecisionCommandHandler.DownloadStep, "Interrupted.");
+
+        var result = await HandleFreeDownloadAsync(decision);
+
+        result.IsSuccess.Should().BeTrue();
         await _freeDownload.DidNotReceive().ResolveAsync(Arg.Any<Uri>(), Arg.Any<CancellationToken>());
-        _freeDownload.DidNotReceiveWithAnyArgs().NoteDownloadEnded(default!);
+    }
+
+    [Fact]
+    public async Task Handle_Should_ReturnNotFound_WhenTheQueuedDecisionDoesNotExist()
+    {
+        var result = await _handler.Handle(new DownloadFeedImportDecisionCommand(Guid.CreateVersion7(), FreeDownload: true), TestContext.Current.CancellationToken);
+
+        result.Error.Should().Be(FeedImportError.NotFound);
+    }
+
+    [Fact]
+    public async Task Handle_Should_FailTheQueuedDecision_WhenItHasNoFreeDownloadLink()
+    {
+        var decision = await GivenQueuedFreeDownloadAsync();
+        _freeDownloadSettings.Hosts = [];
+
+        await HandleFreeDownloadAsync(decision);
+
+        decision.ErrorMessage.Should().Be("The free download page of the host could not be followed. (no free download link)");
+    }
+
+    [Fact]
+    public async Task Handle_Should_FailTheQueuedDecision_WhenTheTargetLibraryIsPhysical()
+    {
+        var decision = await GivenQueuedFreeDownloadAsync();
+        var physical = Library.Create("Imported", "#5C6BC0", "CollectionsBookmark", LibraryBookType.Physical, s_userId).Value!;
+        _libraryReadService.GetByNameAsync("Imported", s_userId, Arg.Any<CancellationToken>()).Returns(physical);
+
+        await HandleFreeDownloadAsync(decision);
+
+        decision.ErrorStep.Should().Be(DownloadFeedImportDecisionCommandHandler.LibraryStep);
+        await _freeDownload.DidNotReceive().ResolveAsync(Arg.Any<Uri>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_Should_FailTheQueuedDecision_WhenTheMirrorUrlIsNotAbsolute()
+    {
+        var decision = await GivenQueuedFreeDownloadAsync("dailyuploads.net/r4o2q99kc0bp");
+
+        await HandleFreeDownloadAsync(decision);
+
+        decision.ErrorMessage.Should().Be(FeedImportError.FreeDownloadFailed.Description);
     }
 
     [Fact]
