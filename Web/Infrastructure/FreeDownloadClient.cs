@@ -40,7 +40,7 @@ internal sealed class FreeDownloadClient(
 
         try
         {
-            return await FollowAsync(pageUrl, new CookieJar(), cancellationToken);
+            return await FollowWithHostWaitAsync(pageUrl, cancellationToken);
         }
         catch (Exception ex) when (ex is HttpRequestException || (ex is TaskCanceledException && !cancellationToken.IsCancellationRequested))
         {
@@ -49,9 +49,25 @@ internal sealed class FreeDownloadClient(
         }
     }
 
-    private async Task<Result<DebridLinkFile>> FollowAsync(Uri pageUrl, CookieJar cookies, CancellationToken cancellationToken)
+    // A host asking to wait before the next download ("You have to wait 2 minutes") is tried once more after
+    // that wait, when it is not longer than FreeDownload:MaxHostWait.
+    private async Task<Result<DebridLinkFile>> FollowWithHostWaitAsync(Uri pageUrl, CancellationToken cancellationToken)
     {
-        var page = await ReadPageAsync(pageUrl, cookies, null, cancellationToken);
+        var attempt = new Attempt();
+        var result = await FollowAsync(pageUrl, attempt, cancellationToken);
+        if (attempt.HostWait is not { } wait || wait > settings.Value.MaxHostWait)
+        {
+            return result;
+        }
+
+        logger.LogInformation("Free download of {Host}: the host asks to wait {Seconds:0} s, trying again after it", pageUrl.Host, wait.TotalSeconds);
+        await Task.Delay(wait + WaitMargin, timeProvider, cancellationToken);
+        return await FollowAsync(pageUrl, new Attempt(), cancellationToken);
+    }
+
+    private async Task<Result<DebridLinkFile>> FollowAsync(Uri pageUrl, Attempt attempt, CancellationToken cancellationToken)
+    {
+        var page = await ReadPageAsync(pageUrl, attempt.Cookies, null, cancellationToken);
         if (page.IsFailure)
         {
             return page.Error!;
@@ -60,10 +76,10 @@ internal sealed class FreeDownloadClient(
         var start = FreeDownloadPage.ReadForm(page.Value, FreeDownloadPage.StartOp);
         if (start.IsFailure)
         {
-            return start.Error!;
+            return Refused(pageUrl, page.Value!, start.Error!, attempt);
         }
 
-        var countdown = await ReadPageAsync(pageUrl, cookies, start.Value!.Fields, cancellationToken);
+        var countdown = await ReadPageAsync(pageUrl, attempt.Cookies, start.Value!.Fields, cancellationToken);
         if (countdown.IsFailure)
         {
             return countdown.Error!;
@@ -72,7 +88,7 @@ internal sealed class FreeDownloadClient(
         var link = FreeDownloadPage.ReadForm(countdown.Value, FreeDownloadPage.LinkOp);
         if (link.IsFailure)
         {
-            return link.Error!;
+            return Refused(pageUrl, countdown.Value!, link.Error!, attempt);
         }
 
         var wait = TimeSpan.FromSeconds(link.Value!.WaitSeconds);
@@ -87,7 +103,30 @@ internal sealed class FreeDownloadClient(
             await Task.Delay(wait + WaitMargin, timeProvider, cancellationToken);
         }
 
-        return await CreateLinkAsync(pageUrl, cookies, link.Value.Fields, cancellationToken);
+        var created = await CreateLinkAsync(pageUrl, attempt, link.Value.Fields, cancellationToken);
+
+        // Asked for a link, whether the host gave it or not: the next one waits.
+        throttle.Hold(pageUrl.Host, settings.Value.MinInterval);
+        return created;
+    }
+
+    // The host showed a page instead of the next step: its message is kept in the error.
+    private TError Refused(Uri pageUrl, string html, TError error, Attempt attempt)
+    {
+        if (error.Code != FeedImportError.FreeDownloadFailed.Code)
+        {
+            return error;
+        }
+
+        var refusal = FreeDownloadPage.ReadRefusal(html);
+        logger.LogWarning("Free download of {Host} refused: {Error} [{Message}]", pageUrl.Host, error.Description, refusal.Message ?? "no message");
+        attempt.HostWait = refusal.Wait;
+        if (refusal.Wait is not null || refusal.IsLimit)
+        {
+            return new TError(FeedImportError.FreeDownloadLimit.Code, $"{FeedImportError.FreeDownloadLimit.Description} ({refusal.Message})");
+        }
+
+        return refusal.Message is null ? error : new TError(error.Code, $"{error.Description} Host: {refusal.Message}");
     }
 
     public void NoteDownloadEnded(Uri pageUrl)
@@ -98,18 +137,18 @@ internal sealed class FreeDownloadClient(
 
     // "Create Download Link": a redirect to the file.
     private async Task<Result<DebridLinkFile>> CreateLinkAsync(
-        Uri pageUrl, CookieJar cookies, IReadOnlyList<KeyValuePair<string, string>> fields, CancellationToken cancellationToken)
+        Uri pageUrl, Attempt attempt, IReadOnlyList<KeyValuePair<string, string>> fields, CancellationToken cancellationToken)
     {
-        using var request = CreateRequest(pageUrl, cookies, fields);
+        using var request = CreateRequest(pageUrl, attempt.Cookies, fields);
         using var response = await httpClient.SendAsync(request, cancellationToken);
-        cookies.Keep(response);
+        attempt.Cookies.Keep(response);
         var location = response.Headers.Location;
         if (!IsRedirect(response.StatusCode) || location is null)
         {
             var body = await response.Content.ReadAsStringAsync(cancellationToken);
             return FreeDownloadPage.HasCaptcha(body)
                 ? FeedImportError.FreeDownloadCaptcha
-                : Failed(string.Create(CultureInfo.InvariantCulture, $"no download link, HTTP {(int)response.StatusCode}"));
+                : Refused(pageUrl, body, Failed(string.Create(CultureInfo.InvariantCulture, $"no download link, HTTP {(int)response.StatusCode}")), attempt);
         }
 
         var fileUrl = location.IsAbsoluteUri ? location : new Uri(pageUrl, location);
@@ -118,8 +157,6 @@ internal sealed class FreeDownloadClient(
             return Failed("download link not in HTTPS");
         }
 
-        // A link was handed out: the next one waits, even if this file is never downloaded.
-        throttle.Hold(pageUrl.Host, settings.Value.MinInterval);
         logger.LogInformation("Free download of {Host}: file served by {FileHost}", pageUrl.Host, fileUrl.Host);
         return new DebridLinkFile(FileNameOf(fileUrl) ?? FileNameOf(pageUrl) ?? string.Empty, null, fileUrl);
     }
@@ -168,6 +205,14 @@ internal sealed class FreeDownloadClient(
 
     private static TError Failed(string reason) =>
         new(FeedImportError.FreeDownloadFailed.Code, $"{FeedImportError.FreeDownloadFailed.Description} ({reason})");
+
+    // One pass through the pages: its cookies, and the wait the host asked for, if any.
+    private sealed class Attempt
+    {
+        public CookieJar Cookies { get; } = new();
+
+        public TimeSpan? HostWait { get; set; }
+    }
 
     // The cookies of one free download (the handler does not keep any: UseCookies = false).
     private sealed class CookieJar

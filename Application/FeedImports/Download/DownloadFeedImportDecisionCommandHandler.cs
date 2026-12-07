@@ -10,11 +10,13 @@ using Microsoft.Extensions.Logging;
 
 namespace Application.FeedImports.Download;
 
-// LinksExtracted decision -> unlock a mirror with Debrid-Link (or, when Debrid-Link refuses a FreeDownload:Hosts
-// link, follow the free download page of the host) -> stream the file into the temp directory
+// LinksExtracted decision -> unlock a mirror with Debrid-Link -> stream the file into the temp directory
 // -> ImportJob created -> file deposited in the import directory of the target library -> Downloaded.
 // The ImportJob is created before the file reaches the watched directory, so the FileWatcher finds an
 // active job for that path and never creates a second one.
+// When Debrid-Link refuses the link of a FreeDownload:Hosts mirror and no other mirror works, the decision stays
+// Downloading and goes to the free download queue (IFreeDownloadQueue): that job (command.FreeDownload) follows the
+// free download page of the host, so its countdown and pauses never hold up the Debrid-Link downloads.
 public sealed class DownloadFeedImportDecisionCommandHandler(
     IFeedImportDecisionRepository decisionRepository,
     IUnitOfWork unitOfWork,
@@ -47,6 +49,11 @@ public sealed class DownloadFeedImportDecisionCommandHandler(
         if (command.DecisionId == Guid.Empty)
         {
             return FeedImportError.BadRequest;
+        }
+
+        if (command.FreeDownload)
+        {
+            return await HandleFreeDownloadAsync(command.DecisionId, cancellationToken);
         }
 
         if (string.IsNullOrWhiteSpace(options.DebridLink.Value.ApiKey))
@@ -91,7 +98,13 @@ public sealed class DownloadFeedImportDecisionCommandHandler(
             return saved.Error!;
         }
 
-        var download = await DownloadFromMirrorsAsync(decision, candidate, cancellationToken);
+        var refusedFreeMirrors = new List<DownloadMirror>();
+        var download = await DownloadFromMirrorsAsync(decision, candidate, refusedFreeMirrors, cancellationToken);
+        if (download.IsFailure && refusedFreeMirrors.Count > 0)
+        {
+            return await QueueFreeDownloadAsync(decision, refusedFreeMirrors, cancellationToken);
+        }
+
         if (download.IsFailure)
         {
             // Every mirror on a host down: the sync retries the decision once one is back up (FeedImportRetryKind.HostDown).
@@ -101,6 +114,65 @@ public sealed class DownloadFeedImportDecisionCommandHandler(
 
         return await DepositAsync(decision, library.Value!, download.Value!, cancellationToken);
     }
+
+    // Job of the free download queue: the decision was left Downloading by the Debrid-Link job.
+    private async Task<Result> HandleFreeDownloadAsync(Guid decisionId, CancellationToken cancellationToken)
+    {
+        var decision = await decisionRepository.GetByIdAsync(decisionId, cancellationToken);
+        if (decision is null)
+        {
+            return FeedImportError.NotFound;
+        }
+
+        // Retried, deleted or downloaded meanwhile: nothing to do.
+        if (decision.Status != FeedImportDecisionStatus.Downloading)
+        {
+            return Result.Success();
+        }
+
+        var candidates = decision.GetCandidates();
+        var candidate = candidates.Count > 0 ? candidates[0] : null;
+        var mirrors = candidate?.Mirrors.Where(m => IsFreeDownloadHost(m.Host)).ToList() ?? [];
+        if (candidate is null || mirrors.Count == 0)
+        {
+            return await FailAsync(decision, DownloadStep, $"{FeedImportError.FreeDownloadFailed.Description} (no free download link)", cancellationToken);
+        }
+
+        var library = await GetOrCreateTargetLibraryAsync(decision.UserId, cancellationToken);
+        if (library.IsFailure)
+        {
+            return await FailAsync(decision, LibraryStep, library.Error!.Description ?? library.Error.Code, cancellationToken);
+        }
+
+        var download = await TryMirrorsAsync(decision, mirrors, m => DownloadFreeMirrorAsync(m, candidate, cancellationToken), cancellationToken);
+        return download.IsSuccess
+            ? await DepositAsync(decision, library.Value!, download.Value!, cancellationToken)
+            : await FailAsync(decision, DownloadStep, download.Error!.Description ?? download.Error.Code, cancellationToken);
+    }
+
+    private async Task<Result> QueueFreeDownloadAsync(
+        FeedImportDecision decision, IReadOnlyList<DownloadMirror> mirrors, CancellationToken cancellationToken)
+    {
+        var hosts = mirrors.Select(m => m.Host).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        var noted = decision.NoteFreeDownloadQueued(hosts, timeProvider);
+        if (noted.IsFailure)
+        {
+            return noted;
+        }
+
+        var saved = await unitOfWork.SaveChangesAsync(cancellationToken);
+        if (saved.IsFailure)
+        {
+            return saved.Error!;
+        }
+
+        downloadServices.FreeDownloadQueue.Enqueue(decision.Id);
+        logger.LogInformation("Feed import: Debrid-Link refused decision {DecisionId}, free download of {Hosts} queued",
+            decision.Id, string.Join(", ", hosts));
+        return Result.Success();
+    }
+
+    private bool IsFreeDownloadHost(string host) => host.IsSameOrSubdomainOf(options.FreeDownload.Value.Hosts);
 
     private async Task<Result<Library>> GetOrCreateTargetLibraryAsync(Guid userId, CancellationToken cancellationToken)
     {
@@ -129,8 +201,9 @@ public sealed class DownloadFeedImportDecisionCommandHandler(
         return ensured.IsFailure ? ensured.Error! : library;
     }
 
+    // refusedFreeMirrors receives the FreeDownload:Hosts mirrors whose link Debrid-Link refused (FEED422D).
     private async Task<Result<MirrorDownload>> DownloadFromMirrorsAsync(
-        FeedImportDecision decision, DownloadCandidate candidate, CancellationToken cancellationToken)
+        FeedImportDecision decision, DownloadCandidate candidate, List<DownloadMirror> refusedFreeMirrors, CancellationToken cancellationToken)
     {
         var supported = await GetUsableMirrorsAsync(decision, candidate.Mirrors, cancellationToken);
         if (supported.Count == 0)
@@ -168,10 +241,26 @@ public sealed class DownloadFeedImportDecisionCommandHandler(
             return WithHosts(FeedImportError.DebridLinkHostQuotaReached, up);
         }
 
+        return await TryMirrorsAsync(decision, mirrors, async mirror =>
+        {
+            var result = await DownloadMirrorAsync(mirror, candidate, cancellationToken);
+            if (result.IsFailure && result.Error!.Code == FeedImportError.DebridLinkHostNotSupported.Code && IsFreeDownloadHost(mirror.Host))
+            {
+                refusedFreeMirrors.Add(mirror);
+            }
+
+            return result;
+        }, cancellationToken);
+    }
+
+    // Each mirror in turn until one works; a failure that would be the same on every mirror stops the loop.
+    private async Task<Result<MirrorDownload>> TryMirrorsAsync(FeedImportDecision decision, IReadOnlyList<DownloadMirror> mirrors,
+        Func<DownloadMirror, Task<Result<MirrorDownload>>> download, CancellationToken cancellationToken)
+    {
         var lastError = FeedImportError.DownloadFailed;
         foreach (var mirror in mirrors)
         {
-            var result = await DownloadMirrorAsync(mirror, candidate, cancellationToken);
+            var result = await download(mirror);
             if (result.IsSuccess)
             {
                 return result;
@@ -279,23 +368,36 @@ public sealed class DownloadFeedImportDecisionCommandHandler(
     private async Task<Result<MirrorDownload>> DownloadMirrorAsync(
         DownloadMirror mirror, DownloadCandidate candidate, CancellationToken cancellationToken)
     {
-        var unlocked = await UnlockAsync(mirror, cancellationToken);
+        var unlocked = await downloadServices.DebridLinkClient.UnlockAsync(mirror.Url, cancellationToken);
         if (unlocked.IsFailure)
         {
             return unlocked.Error!;
         }
 
-        var link = unlocked.Value!;
+        return await DownloadUnlockedAsync(mirror, candidate, unlocked.Value!, cancellationToken);
+    }
+
+    private async Task<Result<MirrorDownload>> DownloadFreeMirrorAsync(
+        DownloadMirror mirror, DownloadCandidate candidate, CancellationToken cancellationToken)
+    {
+        if (!Uri.TryCreate(mirror.Url, UriKind.Absolute, out var page))
+        {
+            return FeedImportError.FreeDownloadFailed;
+        }
+
+        var link = await downloadServices.FreeDownloadClient.ResolveAsync(page, cancellationToken);
+        if (link.IsFailure)
+        {
+            return link.Error!;
+        }
+
         try
         {
-            return await DownloadUnlockedAsync(mirror, candidate, link.File, cancellationToken);
+            return await DownloadUnlockedAsync(mirror, candidate, link.Value!, cancellationToken);
         }
         finally
         {
-            if (link.FreeDownloadPage is { } page)
-            {
-                downloadServices.FreeDownloadClient.NoteDownloadEnded(page);
-            }
+            downloadServices.FreeDownloadClient.NoteDownloadEnded(page);
         }
     }
 
@@ -327,29 +429,6 @@ public sealed class DownloadFeedImportDecisionCommandHandler(
         }
 
         return new MirrorDownload(mirror, fileName, downloaded.Value!);
-    }
-
-    // Debrid-Link first. When it refuses the link (FEED422D: notDebrid, hostNotValid...) of a host listed in
-    // FreeDownload:Hosts, the free download page of the host is followed instead (countdown included).
-    private async Task<Result<UnlockedLink>> UnlockAsync(DownloadMirror mirror, CancellationToken cancellationToken)
-    {
-        var unlocked = await downloadServices.DebridLinkClient.UnlockAsync(mirror.Url, cancellationToken);
-        if (unlocked.IsSuccess)
-        {
-            return new UnlockedLink(unlocked.Value!, null);
-        }
-
-        if (unlocked.Error!.Code != FeedImportError.DebridLinkHostNotSupported.Code
-            || !mirror.Host.IsSameOrSubdomainOf(options.FreeDownload.Value.Hosts)
-            || !Uri.TryCreate(mirror.Url, UriKind.Absolute, out var pageUrl))
-        {
-            return unlocked.Error;
-        }
-
-        logger.LogInformation("Feed import: Debrid-Link refused the {Host} link ({Description}), following the free download page",
-            mirror.Host, unlocked.Error.Description);
-        var free = await downloadServices.FreeDownloadClient.ResolveAsync(pageUrl, cancellationToken);
-        return free.IsSuccess ? new UnlockedLink(free.Value!, pageUrl) : free.Error!;
     }
 
     private bool IsAllowedDownloadUrl(Uri downloadUrl)
@@ -432,7 +511,4 @@ public sealed class DownloadFeedImportDecisionCommandHandler(
     }
 
     private sealed record MirrorDownload(DownloadMirror Mirror, string FileName, DownloadedFile File);
-
-    // FreeDownloadPage: the host page followed when Debrid-Link refused the link, null when Debrid-Link unlocked it.
-    private sealed record UnlockedLink(DebridLinkFile File, Uri? FreeDownloadPage);
 }

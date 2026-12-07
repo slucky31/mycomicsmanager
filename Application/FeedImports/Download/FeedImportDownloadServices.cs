@@ -4,4 +4,5 @@ namespace Application.FeedImports.Download;
 public sealed record FeedImportDownloadServices(
     IDebridLinkClient DebridLinkClient,
     IFeedImportFileDownloader FileDownloader,
-    IFreeDownloadClient FreeDownloadClient);
+    IFreeDownloadClient FreeDownloadClient,
+    IFreeDownloadQueue FreeDownloadQueue);

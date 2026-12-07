@@ -73,6 +73,15 @@ builder.Services.AddHangfireServer(options =>
     options.Queues = [FeedImportDownloadJob.Queue];
 });
 
+// Free downloads (Debrid-Link refused the link): their own server too, one worker, since the host allows one
+// download at a time (FreeDownload:MinInterval between two).
+builder.Services.AddHangfireServer(options =>
+{
+    options.ServerName = $"{Environment.MachineName}:{FeedImportDownloadJob.FreeQueue}";
+    options.WorkerCount = 1;
+    options.Queues = [FeedImportDownloadJob.FreeQueue];
+});
+
 // Config LocalStorage
 var localStorageSection = builder.Configuration.GetSection("LocalStorage");
 builder.Services.AddOptions<LocalStorageConfiguration>()

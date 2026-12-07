@@ -296,6 +296,27 @@ public class FeedImportDecision : Entity<Guid>
         return Result.Success();
     }
 
+    // Debrid-Link refused the links of these hosts: the free download queue takes over, the status does not change.
+    public Result NoteFreeDownloadQueued(IReadOnlyList<string> hosts, TimeProvider? timeProvider = null)
+    {
+        if (Status != FeedImportDecisionStatus.Downloading)
+        {
+            return FeedImportError.InvalidStatusTransition;
+        }
+
+        if (hosts is null || hosts.Count == 0)
+        {
+            return FeedImportError.BadRequest;
+        }
+
+        var now = Clock.UtcNow(timeProvider);
+        UpdatedAt = now;
+        _events.Add(FeedImportDecisionEvent.Create(
+            Id, now, Status, Status, FeedImportDecidedBy.Auto,
+            Truncate($"Free download queued ({string.Join(", ", hosts)}).", FeedImportConstants.MaxEventDescriptionLength)));
+        return Result.Success();
+    }
+
     public Result MarkDownloaded(string chosenMirror, Guid importJobId, string targetLibraryName, TimeProvider? timeProvider = null)
     {
         if (string.IsNullOrWhiteSpace(chosenMirror) || importJobId == Guid.Empty || string.IsNullOrWhiteSpace(targetLibraryName))
@@ -412,6 +433,7 @@ public class FeedImportDecision : Entity<Guid>
         }
 
         return StartsWith(message, FeedImportError.DebridLinkQuotaReached) || StartsWith(message, FeedImportError.DebridLinkHostQuotaReached)
+               || StartsWith(message, FeedImportError.FreeDownloadLimit)
             ? FeedImportRetryKind.Quota
             : FeedImportRetryKind.None;
     }

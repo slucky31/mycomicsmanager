@@ -304,6 +304,26 @@ public class FeedImportDecisionTransitionTests
     }
 
     [Fact]
+    public void NoteFreeDownloadQueued_Should_AddEventWithoutChangingStatus_WhenDownloading()
+    {
+        var decision = CreateDownloading();
+
+        var result = decision.NoteFreeDownloadQueued(["dailyuploads.net"]);
+
+        result.IsSuccess.Should().BeTrue();
+        decision.Status.Should().Be(FeedImportDecisionStatus.Downloading);
+        decision.Events[^1].Description.Should().Be("Free download queued (dailyuploads.net).");
+    }
+
+    [Fact]
+    public void NoteFreeDownloadQueued_Should_Fail_WhenNotDownloadingOrNoHost()
+    {
+        CreatePending().NoteFreeDownloadQueued(["dailyuploads.net"]).Error.Should().Be(FeedImportError.InvalidStatusTransition);
+        CreateDownloading().NoteFreeDownloadQueued([]).Error.Should().Be(FeedImportError.BadRequest);
+        CreateDownloading().NoteFreeDownloadQueued(null!).Error.Should().Be(FeedImportError.BadRequest);
+    }
+
+    [Fact]
     public void MarkDownloaded_Should_LinkImportJobAndMirror_WhenDownloading()
     {
         var decision = CreateDownloading();
