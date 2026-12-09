@@ -1,5 +1,5 @@
 # Images pinned by digest: Renovate opens a PR each time Microsoft rebuilds them (#1357).
-FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:11.0.100-resolute@sha256:2794448a07118a6eaf00f29ab5d2bf44928517ce5ff86505a63a69230374f599 AS build
+FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:11.0.101-resolute@sha256:6a14ece77c00a311b43289dd63ba7ae5aec70242374648fb9c32e629a1434f7d AS build
 ARG TARGETARCH
 WORKDIR /source
 
@@ -29,7 +29,7 @@ RUN --mount=type=cache,id=nuget,target=/root/.nuget/packages \
 # final stage/image
 # Alpine (musl) halves the base image compared with Ubuntu (#1284). The -extra variant adds ICU and
 # tzdata, so culture-aware formatting and time zones work as on Ubuntu (no invariant globalization).
-FROM mcr.microsoft.com/dotnet/aspnet:11.0.0-alpine3.24-extra@sha256:cd3d2caabadeef985cafe1cedd48f80357c2c72887ac3e74d48a1e70011277c9
+FROM mcr.microsoft.com/dotnet/aspnet:11.0.1-alpine3.24-extra@sha256:94bb4a3886fabfaa6568994feefe2f87d4a12f9ff3886d73cc30b92ce58467f9
 
 # apk upgrade applies the Alpine security fixes released since the base image was built (#1357).
 # APK_REFRESH (the day, given by the CI) makes the layer change daily: otherwise it comes back from the
