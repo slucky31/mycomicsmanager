@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [versionize](https://github.com/versionize/versionize) for commit guidelines.
 
+<a name="11.18.2"></a>
+## [11.18.2](https://www.github.com/slucky31/mycomicsmanager/releases/tag/v11.18.2) (2026-12-09)
+
+### 🐛 Bug Fixes
+
+* **deps:** update .net et ef core ([#1414](https://www.github.com/slucky31/mycomicsmanager/issues/1414)) ([ecc873d](https://www.github.com/slucky31/mycomicsmanager/commit/ecc873d30ad4705124196edd81b95cb8ec2fc169))
+
 <a name="11.18.1"></a>
 ## [11.18.1](https://www.github.com/slucky31/mycomicsmanager/releases/tag/v11.18.1) (2026-12-07)
 
