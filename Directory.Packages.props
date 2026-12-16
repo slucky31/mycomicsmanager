@@ -53,7 +53,7 @@
   <ItemGroup>
     <GlobalPackageReference Include="Meziantou.Analyzer" Version="3.0.344" />
     <GlobalPackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" Version="5.6.0" />
-    <GlobalPackageReference Include="Microsoft.VisualStudio.Threading.Analyzers" Version="18.12.1" />
+    <GlobalPackageReference Include="Microsoft.VisualStudio.Threading.Analyzers" Version="18.13.4" />
     <GlobalPackageReference Include="NSubstitute.Analyzers.CSharp" Version="1.0.17" />
     <GlobalPackageReference Include="SonarAnalyzer.CSharp" Version="10.37.0.15768" />
   </ItemGroup>
