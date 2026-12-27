@@ -18,6 +18,8 @@
     <PackageReference Include="AspNetCore.HealthChecks.UI.Client" />
     <PackageReference Include="Auth0.AspNetCore.Authentication" />
     <PackageReference Include="Microsoft.AspNetCore.Components.Server.AutoPause" />
+    <!-- CVE-2026-128145 : Microsoft.IdentityModel.Tokens 8.x (via Auth0) tire Microsoft.Bcl.Cryptography 10.0.2 ; à retirer quand IdentityModel exigera une version corrigée -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" />
     <PackageReference Include="FluentValidation" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
       <PrivateAssets>all</PrivateAssets>
