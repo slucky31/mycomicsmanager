@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [versionize](https://github.com/versionize/versionize) for commit guidelines.
 
+<a name="11.18.3"></a>
+## [11.18.3](https://www.github.com/slucky31/mycomicsmanager/releases/tag/v11.18.3) (2026-12-27)
+
+### 🐛 Bug Fixes
+
+* **deps:** regroup Renovate updates and patch Microsoft.Bcl.Cryptography ([#1420](https://www.github.com/slucky31/mycomicsmanager/issues/1420)) ([00f2f55](https://www.github.com/slucky31/mycomicsmanager/commit/00f2f55fe2d8b797429a91271491170e8dc4691e))
+
 <a name="11.18.2"></a>
 ## [11.18.2](https://www.github.com/slucky31/mycomicsmanager/releases/tag/v11.18.2) (2026-12-09)
 
