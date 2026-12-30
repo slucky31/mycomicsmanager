@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [versionize](https://github.com/versionize/versionize) for commit guidelines.
 
+<a name="11.18.4"></a>
+## [11.18.4](https://www.github.com/slucky31/mycomicsmanager/releases/tag/v11.18.4) (2026-12-30)
+
+### 🐛 Bug Fixes
+
+* **deps:** regroup Renovate updates of late December ([#1425](https://www.github.com/slucky31/mycomicsmanager/issues/1425)) ([1917439](https://www.github.com/slucky31/mycomicsmanager/commit/191743967822b36ea7001dc98b3626a72f9638ef))
+
 <a name="11.18.3"></a>
 ## [11.18.3](https://www.github.com/slucky31/mycomicsmanager/releases/tag/v11.18.3) (2026-12-27)
 
