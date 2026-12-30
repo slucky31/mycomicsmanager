@@ -33,7 +33,7 @@ public sealed class BookSelectionTests
 
         var all = selection.With([first, second]);
         all.Count.Should().Be(2);
-        all.BookIds.Should().BeEquivalentTo([first, second]);
+        all.ToBookIdList().Should().BeEquivalentTo([first, second]);
         all.Label.Should().Be("2 selected");
         all.IsChecked(Book(second)).Should().BeTrue();
         BookSelection.Start().Count.Should().Be(0);

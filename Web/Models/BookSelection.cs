@@ -23,7 +23,8 @@ public sealed class BookSelection
 
     public int Count => _ids.Count;
 
-    public IReadOnlyList<Guid> BookIds => [.. _ids];
+    // A method, not a property: it copies the set (Sonar S2365).
+    public IReadOnlyList<Guid> ToBookIdList() => [.. _ids];
 
     public string Label => Count switch
     {

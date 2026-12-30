@@ -311,7 +311,7 @@ var app = builder.Build();
 // ponytail: no distributed lock, fine for a single instance; add one (e.g. pg_advisory_lock) if this ever runs with multiple replicas
 await using (var migrationScope = app.Services.CreateAsyncScope())
 {
-    await migrationScope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.MigrateAsync();
+    await migrationScope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.MigrateAsync(app.Lifetime.ApplicationStopping);
 
     // The library of the feed imports was called "À trier" before it became "Imported" (#1109).
     await migrationScope.ServiceProvider
@@ -336,7 +336,7 @@ app.Services.ScheduleFeedImportSync();
 await using (var healthScope = app.Services.CreateAsyncScope())
 {
     var healthCheckService = healthScope.ServiceProvider.GetRequiredService<HealthCheckService>();
-    var startupHealthReport = await healthCheckService.CheckHealthAsync();
+    var startupHealthReport = await healthCheckService.CheckHealthAsync(app.Lifetime.ApplicationStopping);
     foreach (var entry in startupHealthReport.Entries.Where(e => e.Value.Status == HealthStatus.Degraded))
     {
         Log.Warning("Startup health check degraded: {Check} - {Description}", entry.Key, entry.Value.Description);

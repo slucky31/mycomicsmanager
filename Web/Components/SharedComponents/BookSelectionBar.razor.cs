@@ -56,7 +56,7 @@ public partial class BookSelectionBar : IAsyncDisposable
         IsChangingBooks = true;
         try
         {
-            var moved = await BookMoveWorkflow.ChooseAndMoveAsync(Selection.BookIds, _disposalCts.Token);
+            var moved = await BookMoveWorkflow.ChooseAndMoveAsync(Selection.ToBookIdList(), _disposalCts.Token);
             if (moved > 0)
             {
                 await OnBooksGone.InvokeAsync(moved);
@@ -79,7 +79,7 @@ public partial class BookSelectionBar : IAsyncDisposable
             return;
         }
 
-        var bookIds = Selection.BookIds;
+        var bookIds = Selection.ToBookIdList();
         var confirmed = await DialogService.ShowConfirmationAsync(
             BookDeleteText.Title(bookIds.Count), BookDeleteText.Confirmation(bookIds.Count, IsDigital), BookDeleteText.Title(bookIds.Count));
         if (!confirmed)

@@ -194,7 +194,7 @@ for (var i = 0; i < books.Count; i++)
             }
             else
             {
-                await Console.Error.WriteLineAsync($"{prefix} → UPLOAD FAILED: {result.Error} (kept original URL)");
+                await Console.Error.WriteLineAsync($"{prefix} → UPLOAD FAILED: {result.Error} (kept original URL)".AsMemory(), ct);
                 failed++;
             }
         }
@@ -202,7 +202,7 @@ for (var i = 0; i < books.Count; i++)
     catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException
                                    or InvalidOperationException or Microsoft.EntityFrameworkCore.DbUpdateException)
     {
-        await Console.Error.WriteLineAsync($"{prefix} → EXCEPTION: {ex.Message}");
+        await Console.Error.WriteLineAsync($"{prefix} → EXCEPTION: {ex.Message}".AsMemory(), ct);
         failed++;
     }
 
